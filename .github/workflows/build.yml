@@ -33,6 +33,9 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,10 +106,11 @@ jobs:
           java-version: "17"
 
       - name: Build the unsigned release APK
+        working-directory: source
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleOssRelease --stacktrace
-          cp app/build/outputs/apk/oss/release/app-oss-release-unsigned.apk unsigned.apk
+          cp app/build/outputs/apk/oss/release/app-oss-release-unsigned.apk ../unsigned.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -170,7 +174,7 @@ jobs:
             cat IH-Auction-Bot.apk.sha256
             echo '```'
             echo
-            echo "Signing certificate (every release shows the same SHA-256 digest, see SECURITY.md):"
+            echo "Signing certificate (every release shows the same SHA-256 digest, see source/SECURITY.md):"
             echo
             echo '```'
             grep -E "certificate SHA-256 digest|certificate DN" certificate.txt
@@ -187,7 +191,7 @@ jobs:
             echo "**Unofficial tool, not affiliated with the game's publisher. Using it probably breaks the game's Terms of"
             echo "Service and can get your account banned. It spends Starry Gems according to your rules. Use at your own risk.**"
             echo
-            echo "How to install and use it: see GUIDE.md. What the app does and does not do: see SECURITY.md."
+            echo "How to install and use it: see GUIDE.md. What the app does and does not do: see source/SECURITY.md."
           } > notes.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

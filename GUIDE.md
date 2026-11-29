@@ -1,7 +1,7 @@
 # User Guide - IH Auction Bot
 
 > **Reminder:** This is an unofficial tool. Using bots probably breaks the game's Terms of Service and can get your
-> account banned. You use it at your own risk. See the disclaimer in the [README](README.md).
+> account banned. You use it at your own risk. See the disclaimer in the [README](source/README.md).
 
 Contents: [Install](#1-install) - [Prepare the game](#2-prepare-the-game) - [Settings](#3-settings-explained) -
 [Start and stop](#4-start-and-stop) - [Touch modes](#5-touching-the-phone-while-it-runs) -
@@ -16,14 +16,14 @@ Contents: [Install](#1-install) - [Prepare the game](#2-prepare-the-game) - [Set
    [Releases page](https://github.com/Hustle-Bot/idle-heroes-auction-bot/releases) and download the newest `.apk` file.
    Only download it from there.
 2. **Check it before installing.** Each release lists the file's **SHA-256 checksum** and the **signing certificate**.
-   Compare them as described in [SECURITY.md](SECURITY.md#build-provenance). This is easiest on a computer; if you
+   Compare them as described in [SECURITY.md](source/SECURITY.md#build-provenance). This is easiest on a computer; if you
    cannot check it yourself, ask someone you trust (for example a parent) to do it. If they do not match, or nobody could
    check them, **do not install it**.
 3. **Open the file and install it.** Android may ask you to allow your browser (or file manager) to install apps.
 4. **Play Protect.** **Keep Play Protect on.** It may warn that the app is "not commonly downloaded" or that it uses an
    accessibility service; that is expected for an app that is not on the Play Store. If (and only if) the checksum and
    certificate from step 2 match, you can tap **More details -> Install anyway**. If Play Protect blocks the app
-   completely, do not turn Play Protect off: either [build the app yourself](README.md#building-from-source) or do not
+   completely, do not turn Play Protect off: either [build the app yourself](source/README.md#building-from-source) or do not
    install it.
 5. **Open the app and read the explanation.** The first time, the app explains in plain words what the accessibility
    service will do (screenshots of the game, taps, typing into the game's fields, the volume keys during a run, checking
@@ -31,7 +31,7 @@ Contents: [Install](#1-install) - [Prepare the game](#2-prepare-the-game) - [Set
    go on, or **Not now**. Without your OK the service does nothing at all, and the app shows a card *Your OK is needed*.
 6. **Android 13 or newer: "Allow restricted settings".** Android blocks accessibility services of apps that were not
    installed from an app store, because harmful apps have abused this power. Only continue if you trust this app (step 2
-   matched and you read [SECURITY.md](SECURITY.md)). First try to switch the service on (step 7); when Android says the
+   matched and you read [SECURITY.md](source/SECURITY.md)). First try to switch the service on (step 7); when Android says the
    setting is restricted, go to **Settings -> Apps -> IH Auction Bot -> three dots (top right) -> Allow restricted
    settings**. Then go back to step 7. (In the app, **Open app info** takes you there.) To undo it later: switch the
    service off and uninstall the app.
@@ -124,7 +124,7 @@ settings are blocked meanwhile). Saving it means anyone who can start the bot on
 **Reading numbers** - **Google text recognition (second reader for numbers)**, **off** by default. The bot reads prices
 and timers itself; this only adds Google's ML Kit as a second opinion for numbers it cannot read. If you switch it on,
 Google Play services downloads the recognition model on first use and may send usage statistics to Google (see
-[SECURITY.md](SECURITY.md)). The change applies at the next START.
+[SECURITY.md](source/SECURITY.md)). The change applies at the next START.
 
 **Screen and battery**
 
@@ -328,7 +328,7 @@ Use Stop first, or try pocket mode (beta).
 
 **It does not work on my phone.** The recognition is calibrated for a 2712 x 1220 (20:9) screen at 440 dpi. Other layouts may fail.
 
-**Why does Android say the app can see my screen?** That is how accessibility services work. See [SECURITY.md](SECURITY.md)
+**Why does Android say the app can see my screen?** That is how accessibility services work. See [SECURITY.md](source/SECURITY.md)
 for what the app does with that power, and how to check it.
 
 **I got a new phone (or restored a backup) and the app asks for my OK again.** That is on purpose: your OK is not

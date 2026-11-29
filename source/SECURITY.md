@@ -128,7 +128,7 @@ the battery-optimization and Do Not Disturb checks only read the current state.
   commit). Check it with `gh attestation verify IH-Auction-Bot.apk -R Hustle-Bot/idle-heroes-auction-bot`.
 - You can also build the app yourself ([README](README.md#building-from-source)) and compare behaviour.
 
-The workflow is [`.github/workflows/build.yml`](.github/workflows/build.yml):
+The workflow is [`.github/workflows/build.yml`](../.github/workflows/build.yml):
 
 - Every push and pull request runs the core tests and builds an unsigned debug APK. The build **fails** if the APK asks for
   `INTERNET` or `REQUEST_INSTALL_PACKAGES`.
