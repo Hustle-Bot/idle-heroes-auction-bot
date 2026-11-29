@@ -13,9 +13,49 @@ import java.util.Locale
  *  - the test images with learn = true (SG at the top right from all test images),
  *  - Nov 11: the crops from the error reports (testimages/digits, value in the file name),
  *  - Nov 11: "Buyout Price: 28 / 109" in the Bid window – same font as "Current Bid" (gives the 0 and 9).
+ *  - Nov 29 (owner: a guild member has a Pixel 10, 2424 x 1080): every sample a second time from the same image shrunk
+ *    to that size and stretched back the way the bot does it ([asSmallScreen]). Measured before: on such a screen
+ *    all screens were recognized, but only 18 of 42 test images were read completely (digits unreadable, none wrong).
+ *    These templates are chosen separately ([selected]), so the ones for the reference phone stay exactly as they were.
  */
 object DigitLearning {
-    class Probe(val sign: Char, val feature: FloatArray, val aspect: Float)
+    class Probe(val sign: Char, val feature: FloatArray, val aspect: Float, val small: Boolean = false)
+
+    /** Nov 29: size of the smaller screen the digits are also learned for (Pixel 10 and other phones 1080 pixels high). */
+    const val SMALL_WIDTH = 2424
+    const val SMALL_HEIGHT = ScreenSize.SMALL_HEIGHT
+
+    private val smallCache = java.util.IdentityHashMap<Image, Image>()
+
+    /** [src] shrunk to [w] x [h] with area averaging (the same filter as getScaledInstance with SCALE_AREA_AVERAGING). */
+    fun areaAveraged(src: java.awt.image.BufferedImage, w: Int, h: Int) = java.awt.Toolkit.getDefaultToolkit()
+        .createImage(java.awt.image.FilteredImageSource(src.source, java.awt.image.AreaAveragingScaleFilter(w, h)))
+
+    /**
+     * Nov 29: [b] (reference scale, a whole screenshot or a crop) as it would look on a 2424 x 1080 screen after the bot
+     * stretched it back to the reference size: shrunk with area averaging (like the game drawing it smaller), then
+     * stretched with nearest neighbour exactly like [Image.toReference].
+     */
+    fun asSmallScreen(b: Image): Image = synchronized(smallCache) {
+        smallCache.getOrPut(b) {
+            val w = maxOf(1, Math.round(b.widthPx * SMALL_WIDTH.toDouble() / Image.REF_WIDTH).toInt())
+            val h = maxOf(1, Math.round(b.heightPx * SMALL_HEIGHT.toDouble() / Image.REF_HEIGHT).toInt())
+            val src = java.awt.image.BufferedImage(b.widthPx, b.heightPx, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            src.setRGB(0, 0, b.widthPx, b.heightPx, b.pixel, 0, b.widthPx)
+            val small = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            small.createGraphics().apply {
+                drawImage(areaAveraged(src, w, h), 0, 0, null)
+                dispose()
+            }
+            val px = small.getRGB(0, 0, w, h, null, 0, w)
+            val newOne = IntArray(b.widthPx * b.heightPx)
+            for (y in 0 until b.heightPx) {
+                val qy = (y.toLong() * h / b.heightPx).toInt()
+                for (x in 0 until b.widthPx) newOne[y * b.widthPx + x] = px[qy * w + (x.toLong() * w / b.widthPx).toInt()]
+            }
+            Image(b.widthPx, b.heightPx, newOne)
+        }
+    }
 
     /** Nov 11: up to 12 templates per digit, as different as possible (before: 8 – too few for all variants). */
     const val PER_DIGIT = 12
@@ -34,13 +74,16 @@ object DigitLearning {
     fun collect(withoutReport: String? = null, problems: MutableList<String> = ArrayList(), withoutImage: String? = null): Map<Font, List<Probe>> {
         val samples = HashMap<Font, MutableList<Probe>>()
         fun take(name: String, picture: Image, fieldRect: Rectangle, font: Font, text: String, minHeight: Int = 14, fromRight: Boolean = false) {
-            var gl = DigitReader.glyphs(picture, fieldRect, font, minHeight)
-            if (fromRight) gl = gl.takeLast(text.length)
-            if (gl.size != text.length) {
-                problems += "$name $font '$text': ${gl.size} blobs instead of ${text.length} (heights ${gl.map { it.heightPx }})"
-                return
+            for (small in listOf(false, true)) {
+                var gl = DigitReader.glyphs(if (small) asSmallScreen(picture) else picture, fieldRect, font, minHeight)
+                if (fromRight) gl = gl.takeLast(text.length)
+                if (gl.size != text.length) {
+                    problems += (if (small) "[$SMALL_WIDTH x $SMALL_HEIGHT] " else "") +
+                        "$name $font '$text': ${gl.size} blobs instead of ${text.length} (heights ${gl.map { it.heightPx }})"
+                    continue
+                }
+                gl.forEachIndexed { i, g -> samples.getOrPut(font) { ArrayList() } += Probe(text[i], g.feature(), g.aspect, small) }
             }
-            gl.forEachIndexed { i, g -> samples.getOrPut(font) { ArrayList() } += Probe(text[i], g.feature(), g.aspect) }
         }
         // SG at the top right does not matter for the decisions – so learn from all images (otherwise digits are missing).
         for (e in Reading.allEntries.filter { it.name != withoutImage }) {
@@ -97,10 +140,17 @@ object DigitLearning {
     fun valuesText(p: Probe) = p.feature.joinToString("") { ((it * 9f) + 0.5f).toInt().coerceIn(0, 9).toString() }
     fun aspectText(p: Probe) = String.format(Locale.ROOT, "%.3f", p.aspect)
 
+    /**
+     * The templates of one font: per digit up to [PER_DIGIT] from the reference screenshots, then (Nov 29) up to
+     * [PER_DIGIT] from their 2424 x 1080 versions – chosen separately, so the small screen does not push out templates
+     * of the reference phone.
+     */
+    fun selected(samples: List<Probe>): List<Probe> = samples.groupBy { it.sign }.toSortedMap().flatMap { (_, g) ->
+        selection(g.filter { !it.small }) + selection(g.filter { it.small })
+    }
+
     fun templates(samples: Map<Font, List<Probe>>): Map<Font, List<Template>> = Font.values().associateWith { s ->
-        samples[s].orEmpty().groupBy { it.sign }.toSortedMap().flatMap { (z, g) ->
-            selection(g).map { Template(z, aspectText(it).toFloat(), valuesText(it)) }
-        }
+        selected(samples[s].orEmpty()).map { Template(it.sign, aspectText(it).toFloat(), valuesText(it)) }
     }
 }
 
@@ -122,7 +172,8 @@ class DigitLearningTest {
 
         val code = StringBuilder()
         code.append("package io.github.hustlebot.ihauctionbot.core.image\n\n")
-        code.append("// Generated automatically by DigitLearningTest (LEARN=1) from the screenshots in testimages/.\n")
+        code.append("// Generated automatically by DigitLearningTest (LEARN=1) from the screenshots in testimages/\n")
+        code.append("// (and, Nov 29, from the same screenshots at 2424 x 1080 - Pixel 10 size).\n")
         code.append("// Do not edit by hand – let it learn again.\n")
         code.append("internal object DigitTemplates {\n")
         code.append("    fun for(font: Font): List<Template> = when (font) {\n")
@@ -130,10 +181,8 @@ class DigitLearningTest {
         code.append("    }\n\n")
         for (s in Font.values()) {
             code.append("    private val ${s.name.lowercase(Locale.ROOT)}: List<Template> = listOf(\n")
-            for ((sign, group) in samples[s].orEmpty().groupBy { it.sign }.toSortedMap()) {
-                for (p in DigitLearning.selection(group)) {
-                    code.append("        Template('$sign', ${DigitLearning.aspectText(p)}f, \"${DigitLearning.valuesText(p)}\"),\n")
-                }
+            for (p in DigitLearning.selected(samples[s].orEmpty())) {
+                code.append("        Template('${p.sign}', ${DigitLearning.aspectText(p)}f, \"${DigitLearning.valuesText(p)}\"),\n")
             }
             code.append("    )\n\n")
         }

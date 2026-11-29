@@ -4,6 +4,10 @@ Version numbers are `1.N`, where `N` is the number of the GitHub Actions run tha
 
 ## Update (29 Nov 2026)
 
+- Screens 1080 pixels high (e.g. **Pixel 10**, 2424 x 1080): the digits are now also learned at this size (from the
+  test screenshots shrunk to it). Before, every screen was recognized there but only 18 of 42 test images were read
+  completely (numbers unreadable, none wrong); now all of them, and the numbers of a screenshot that was not learned are
+  read right or not at all - never wrong. The start warning now also looks at the number of pixels, not only the shape.
 - SG balance: read correctly even when the green "+" next to it cuts off the last digit (six-digit balances).
 - SG budget: the bot never stops while one of its bids is still in front – only copies it really wins count; outbid
   bids give their SG back and it bids on with them.

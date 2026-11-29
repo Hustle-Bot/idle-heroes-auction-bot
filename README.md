@@ -43,7 +43,7 @@ computer, see below). The public build has **no internet permission at all**.
 
 The full walk-through is in **[GUIDE.md](GUIDE.md)**.
 
-**Your phone is not 2712 x 1220 (20:9)?** Give your AI assistant (for example Claude Code) prompt A from
+**Your phone is neither 2712 x 1220 nor 2424 x 1080?** Give your AI assistant (for example Claude Code) prompt A from
 [AI_PROMPT.md](AI_PROMPT.md): it adapts the bot to your phone and installs it with you.
 
 ## Requirements
@@ -51,8 +51,10 @@ The full walk-through is in **[GUIDE.md](GUIDE.md)**.
 - **Android 11 or newer** (earlier versions cannot take screenshots through an accessibility service).
 - The game **Idle Heroes** from Google Play (`com.droidhang.ad`), with the game language set to **English** (the bot
   recognises the English screens and messages).
-- **Screen size:** the image recognition is calibrated for a **2712 x 1220 pixel (20:9) phone at 440 dpi**.
-  Other sizes or aspect ratios **may not work** (or may stop immediately). Tell us how it went if you try one.
+- **Screen size:** the image recognition is calibrated for a **2712 x 1220 pixel (20:9) phone at 440 dpi**. The digits
+  are also learned for **2424 x 1080** (e.g. **Pixel 10**; also 2400 x 1080) - from shrunk screenshots, not yet on a
+  real phone of that size, so watch the first bids. Other sizes or aspect ratios **may not work** (numbers unreadable -
+  the bot then does not bid - or buttons missed). Tell us how it went if you try one.
 - A phone you can leave **plugged in** if you want to run it for hours.
 
 ## For developers

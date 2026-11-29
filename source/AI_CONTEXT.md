@@ -12,7 +12,8 @@ An Android app that plays the **auction house of Idle Heroes**: it sets the game
 Market*, opens copies whose **Bidding Price** fits a **rule**, checks **Current Bid** in the Bid window and taps only **Bid**
 (maximum = rule max price + 1 SG). It handles the 50-bid limit ("-7"), the secondary password, loading screens, an SG budget, an end
 time and a target copy count. Everything works on **screenshots** (taken by an accessibility service) and **gestures**.
-It is calibrated for a **2712 x 1220 (20:9), 440 dpi** phone ("reference size"); other sizes may fail.
+It is calibrated for a **2712 x 1220 (20:9), 440 dpi** phone ("reference size"); the digits are also learned for
+2424 x 1080 (Pixel 10); other sizes may fail (see "Screen sizes and digits").
 
 The app in this repository is the **`oss`** flavor (application id `io.github.hustlebot.ihauctionbot`): **no INTERNET
 permission**, no self-update, no uploads, no screen recording.
@@ -126,6 +127,22 @@ change touches one of them, say so before doing anything.
   the debug test control (`TEST_EMERGENCY_STOP`) and prints "EMULATOR LIMITATION - needs a phone test" (never "passed").
   If the bot stops by itself, the test reports it as an error, wakes the screen and starts it again (`TEST_STATUS`).
 - Add or update a test with every behavior change in `core`. Do not change files in `testimages/`.
+
+### Screen sizes and digits
+
+- Every screenshot is stretched to 2712 x 1220 (`Image.toReference`, nearest neighbour); all positions are in these
+  reference pixels. A screen of another **shape** moves the game's layout (positions); a screen of the same shape with
+  another **number of pixels** keeps the layout but changes how the digits look.
+- Digits are read by comparing each blob with learned templates (`DigitTemplates.kt`, generated - never edit by hand).
+  They are learned from the test screenshots by `DigitLearningTest`: `LEARN=1 ./gradlew :core:test --tests '*DigitLearning*'`
+  (needs the screenshots in `testimages/`). Since Nov 29 every sample is learned a second time from the same screenshot
+  shrunk to 2424 x 1080 (`DigitLearning.asSmallScreen`, Pixel 10 size), chosen separately so the reference
+  templates stay the same. `SmallScreenTest` checks that size: all numbers read, a screenshot that was not learned
+  read right or not at all, other sizes around 1080 pixels high never misread. Before, only 18 of 42 images were read
+  completely at that size (unreadable, never wrong).
+- `ScreenSize.verdict` decides the start warning (reference / 1080 high and learned / other size / other shape).
+- For a new size: learn from screenshots of that phone (add their values like the others in `TestImages.kt`), or add a
+  third size to the learner the same way; the cross-check tests must still say "never wrong".
 
 ## 6. How to read a report
 

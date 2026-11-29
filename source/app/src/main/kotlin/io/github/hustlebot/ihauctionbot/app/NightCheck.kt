@@ -8,8 +8,8 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.view.WindowManager
 import io.github.hustlebot.ihauctionbot.core.image.Image
+import io.github.hustlebot.ihauctionbot.core.image.ScreenSize
 import java.util.Locale
-import kotlin.math.abs
 
 /**
  * Checks for a run overnight: charger, battery optimization, Do Not Disturb, the screen's shape (review round 3) – only
@@ -76,14 +76,25 @@ object NightCheck {
         maxOf(p.x, p.y) to minOf(p.x, p.y)
     }.getOrNull()?.takeIf { it.second > 0 }
 
-    /** Up to this much (relative) away from the reference shape still counts as "about 20:9". */
-    private const val SHAPE_TOLERANCE = 0.015
-
     /** Is a screen of [long] x [short] pixels about the shape the bot is made for (2712 x 1220, 20:9)? */
-    fun shapeMatches(long: Int, short: Int): Boolean {
-        if (long <= 0 || short <= 0) return true
-        val reference = Image.REF_WIDTH.toDouble() / Image.REF_HEIGHT
-        return abs(long.toDouble() / short / reference - 1.0) <= SHAPE_TOLERANCE
+    fun shapeMatches(long: Int, short: Int): Boolean = ScreenSize.shapeMatches(long, short)
+
+    /** Nov 29: the hint for a screen of [long] x [short] pixels (null = the bot is made for it). */
+    fun screenWarning(long: Int, short: Int): String? = when (ScreenSize.verdict(long, short)) {
+        ScreenSize.Verdict.REFERENCE -> null
+        ScreenSize.Verdict.SMALL_LEARNED ->
+            "This screen is $long × $short. The bot learned the numbers for this size from shrunk screenshots, not on a " +
+                "real phone of this size. Watch the first bids of a run."
+        ScreenSize.Verdict.OTHER_SIZE ->
+            "This screen is $long × $short. The bot reads numbers on ${Image.REF_WIDTH} × ${Image.REF_HEIGHT} and " +
+                "2424 × ${ScreenSize.SMALL_HEIGHT} screens – on this size many numbers may be unreadable, and then " +
+                "it does not bid. See prompt A in AI_PROMPT.md to adapt it."
+        ScreenSize.Verdict.OTHER_SHAPE -> {
+            val ninth = String.format(Locale.US, "%.1f", long * 9.0 / short)
+            "This screen is $long × $short (about $ninth:9). The bot is made for ${Image.REF_WIDTH} × " +
+                "${Image.REF_HEIGHT} (20:9) and stretches other sizes – it may misread prices or miss buttons. " +
+                "Watch the first minutes of a run."
+        }
     }
 
     /** Warnings before a start (empty = all good). Only hints – the bot starts anyway if the player wants. */
@@ -92,14 +103,9 @@ object NightCheck {
         // The most important one first: without a budget the bot may spend every Starry Gem.
         if (SettingsStore.load(ctx).sgBudget == null) list += NO_BUDGET_TEXT
         // Review round 3 (Nov 23): the bot is calibrated for 2712 x 1220 (20:9) and stretches other sizes to it.
-        screen(ctx)?.let { (long, short) ->
-            if (!shapeMatches(long, short)) {
-                val ninth = String.format(Locale.US, "%.1f", long * 9.0 / short)
-                list += "This screen is $long × $short (about $ninth:9). The bot is made for ${Image.REF_WIDTH} × " +
-                    "${Image.REF_HEIGHT} (20:9) and stretches other sizes – it may misread prices or miss buttons. " +
-                    "Watch the first minutes of a run."
-            }
-        }
+        // Nov 29 (owner, Pixel 10): the number of pixels matters too, not only the shape – the digits are learned for
+        // 2712 x 1220 and 2424 x 1080 only.
+        screen(ctx)?.let { (long, short) -> screenWarning(long, short) }?.let { list += it }
         val battery = battery(ctx)
         if (!battery.loading) {
             list += "The phone is not charging" + (battery.percent?.let { " ($it %)" } ?: "") +

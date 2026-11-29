@@ -163,8 +163,9 @@ happened.
 in the game's *Bidding Market* tap the round **IH** button, then **▶ Start**.
 
 Before a start from the app, a window **Before you start** may list warnings: the phone is not charging, battery
-optimization is on for the app (button **Battery settings**), no SG budget is set, the screen is not about 20:9 (the
-bot is calibrated for 2712 x 1220 and may misread other shapes), or a tip to turn on Do Not Disturb. These are only hints:
+optimization is on for the app (button **Battery settings**), no SG budget is set, the screen is not 2712 x 1220 (at
+2424 x 1080 a reminder to watch the first bids; other sizes may leave numbers unreadable, other shapes may be misread),
+or a tip to turn on Do Not Disturb. These are only hints:
 **Start anyway** starts the bot, **Cancel** goes back.
 
 **Stop:** the big red **STOP** in the app stops the bot at once, just like **■ Stop** on the IH button.
@@ -326,7 +327,8 @@ outbid, the SG come back and can be used again. SG you add during the run do not
 **Can I use my phone while it runs?** With the default setting your touches go to the game and can disturb the bot.
 Use Stop first, or try pocket mode (beta).
 
-**It does not work on my phone.** The recognition is calibrated for a 2712 x 1220 (20:9) screen at 440 dpi. Other layouts may fail.
+**It does not work on my phone.** The recognition is calibrated for a 2712 x 1220 (20:9) screen at 440 dpi; the digits
+are also learned for 2424 x 1080 (e.g. Pixel 10). Other sizes may fail - prompt A in [AI_PROMPT.md](AI_PROMPT.md) adapts it.
 
 **Why does Android say the app can see my screen?** That is how accessibility services work. See [SECURITY.md](source/SECURITY.md)
 for what the app does with that power, and how to check it.
