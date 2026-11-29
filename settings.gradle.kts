@@ -1,31 +1,31 @@
-// Idle-Heroes-Auktionsbot – zwei Teile:
-//   :kern – die Logik (Regeln, Gebote, Stopp, Ablauf). Reines Kotlin, läuft und testet überall.
-//   :app  – die Android-App (Bedienungshilfe, schwebender Knopf, Einstellungen).
-// :app wird nur eingebunden, wenn ein Android-SDK da ist (auf GitHub ja, in der Cloud-Sitzung nicht).
+// Idle Heroes auction bot – two parts:
+//   :core – the logic (rules, bids, stop, flow). Plain Kotlin, builds and tests everywhere.
+//   :app  – the Android app (accessibility service, floating button, settings).
+// :app is only included when an Android SDK is present (on GitHub yes, in a cloud session without SDK no).
 
 rootProject.name = "idle-heroes-bot"
 
-val androidDa: Boolean = System.getenv("ANDROID_HOME") != null ||
+val androidPresent: Boolean = System.getenv("ANDROID_HOME") != null ||
     System.getenv("ANDROID_SDK_ROOT") != null ||
     file("local.properties").let { it.exists() && it.readText().contains("sdk.dir") }
 
 dependencyResolutionManagement {
     repositories {
-        if (androidDa) google()
+        if (androidPresent) google()
         mavenCentral()
     }
 }
 
-include(":kern")
+include(":core")
 
 
-// 11.11.: Spiel-Attrappe für den Test im Emulator – nur mit -Pattrappe=1 (bzw. IH_ATTRAPPE=1), damit sie den
-// normalen Bau der App nie stören kann.
-val mitAttrappe: Boolean = providers.gradleProperty("attrappe").orNull == "1" || System.getenv("IH_ATTRAPPE") == "1"
-if (mitAttrappe) include(":attrappe-kern")
-if (androidDa) {
+// Nov 11: the fake game for the emulator test – only with -Pfakegame=1 (or IH_FAKEGAME=1), so that it can never
+// disturb the normal build of the app.
+val withFakeGame: Boolean = providers.gradleProperty("fakegame").orNull == "1" || System.getenv("IH_FAKEGAME") == "1"
+if (withFakeGame) include(":fakegame-core")
+if (androidPresent) {
     include(":app")
-    if (mitAttrappe) include(":attrappe")
+    if (withFakeGame) include(":fakegame-app")
 } else {
-    println("Kein Android-SDK gefunden – es wird nur der Kern (:kern) gebaut und getestet.")
+    println("No Android SDK found – only the core (:core) is built and tested.")
 }

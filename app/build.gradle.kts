@@ -6,8 +6,8 @@ plugins {
 }
 
 // Version: name 1.<build run> (GitHub Actions run number, 1 for local builds), code 100 + build run (always rising).
-val bauNummer: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-val versionAbstand = 100
+val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+val versionGap = 100
 
 // The app: product flavor "oss" (dimension "ausgabe") – offline (no INTERNET permission), reports stay on the phone.
 
@@ -18,8 +18,8 @@ android {
     defaultConfig {
         minSdk = 30 // Android 11: from here on an accessibility service can take screenshots
         targetSdk = 35
-        versionCode = versionAbstand + bauNummer
-        versionName = "1.$bauNummer"
+        versionCode = versionGap + buildNumber
+        versionName = "1.$buildNumber"
         // Name of the app and of its accessibility service in Android's lists.
         manifestPlaceholders["appLabel"] = "IH Auction Bot"
     }
@@ -27,10 +27,10 @@ android {
     signingConfigs {
         // Own release key from environment variables (e.g. from GitHub secrets):
         // IH_SIGNING_KEYSTORE (path to a PKCS12 file), IH_SIGNING_PASSWORD, IH_SIGNING_ALIAS, IH_SIGNING_KEY_PASSWORD.
-        val eigenerSchluessel = System.getenv("IH_SIGNING_KEYSTORE")?.takeIf { it.isNotBlank() }
-        if (eigenerSchluessel != null) {
-            create("eigen") {
-                storeFile = file(eigenerSchluessel)
+        val ownKey = System.getenv("IH_SIGNING_KEYSTORE")?.takeIf { it.isNotBlank() }
+        if (ownKey != null) {
+            create("own") {
+                storeFile = file(ownKey)
                 storePassword = System.getenv("IH_SIGNING_PASSWORD")
                 keyAlias = System.getenv("IH_SIGNING_ALIAS") ?: "bot"
                 keyPassword = System.getenv("IH_SIGNING_KEY_PASSWORD") ?: System.getenv("IH_SIGNING_PASSWORD")
@@ -45,7 +45,7 @@ android {
             dimension = "ausgabe"
             applicationId = "io.github.hustlebot.ihauctionbot"
             // Release: only signed with the own key from the environment – otherwise the release APK stays unsigned.
-            signingConfigs.findByName("eigen")?.let { signingConfig = it }
+            signingConfigs.findByName("own")?.let { signingConfig = it }
         }
     }
 
@@ -73,7 +73,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":kern"))
+    implementation(project(":core"))
     // The bundled text recognition (ML Kit) was removed – the core reads the numbers itself.
     // That keeps the app at a few MB instead of ~50 MB.
     // ML Kit is back as a SECOND opinion for numbers the core cannot read – this time through

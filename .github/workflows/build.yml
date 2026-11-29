@@ -50,7 +50,7 @@ jobs:
       - name: Core tests
         run: |
           chmod +x gradlew
-          ./gradlew :kern:test --stacktrace
+          ./gradlew :core:test --stacktrace
 
       - name: Debug APK (unsigned test build)
         run: ./gradlew :app:assembleOssDebug --stacktrace

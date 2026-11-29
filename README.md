@@ -80,8 +80,8 @@ The public ("oss") build is designed so you can check what it does:
 
 | Permission / access | Why | Where you can check it |
 |---|---|---|
-| **Accessibility service** (you switch it on yourself, after the app explained it and you tapped **Agree**) | Limited to Idle Heroes: Android only delivers the game's events (`packageNames`), and the app's own code only taps, types and keeps screenshots while the game is in front. Takes screenshots of the game, taps and swipes for you, types numbers into the game's own input fields (price filter, secondary password), shows the floating **IH** button, listens to the volume keys **only while a run is active** (emergency stop), checks which app is in front, can turn the screen off at the end | `app/src/main/AndroidManifest.xml`, `app/src/main/res/xml/bedienungshilfe.xml` |
-| Floating button / overlay | The IH button and panel are drawn as an *accessibility overlay*, so no "draw over other apps" permission is needed | `SchwebeFenster.kt` |
+| **Accessibility service** (you switch it on yourself, after the app explained it and you tapped **Agree**) | Limited to Idle Heroes: Android only delivers the game's events (`packageNames`), and the app's own code only taps, types and keeps screenshots while the game is in front. Takes screenshots of the game, taps and swipes for you, types numbers into the game's own input fields (price filter, secondary password), shows the floating **IH** button, listens to the volume keys **only while a run is active** (emergency stop), checks which app is in front, can turn the screen off at the end | `app/src/main/AndroidManifest.xml`, `app/src/main/res/xml/accessibility_service.xml` |
+| Floating button / overlay | The IH button and panel are drawn as an *accessibility overlay*, so no "draw over other apps" permission is needed | `FloatingWindow.kt` |
 | `ACCESS_NETWORK_STATE` | Added by the Google ML Kit library only (see [SECURITY.md](SECURITY.md)); the app does not use it | merged manifest of the build |
 | **No `INTERNET` permission** | The oss build explicitly removes it | `app/src/oss/AndroidManifest.xml` |
 
@@ -138,12 +138,12 @@ The APKs in Releases are built by **GitHub Actions** from this repository (see [
 To build yourself you need JDK 17 and the Android SDK (`ANDROID_HOME` set):
 
 ```bash
-./gradlew :kern:test                 # run the core tests (no Android needed)
+./gradlew :core:test                 # run the core tests (no Android needed)
 ./gradlew :app:assembleOssDebug      # debug APK of the public app
 ./gradlew :app:assembleOssRelease    # release APK (unsigned unless IH_SIGNING_* environment variables are set)
 ```
 
-Without an Android SDK, Gradle only builds and tests the core (`:kern`).
+Without an Android SDK, Gradle only builds and tests the core (`:core`).
 The release APK on GitHub is `IH-Auction-Bot.apk`, built by [`.github/workflows/build.yml`](.github/workflows/build.yml).
 
 ## Project layout (short)
@@ -151,10 +151,10 @@ The release APK on GitHub is `IH-Auction-Bot.apk`, built by [`.github/workflows/
 | Folder | What it is |
 |---|---|
 | `app/` | Android app (accessibility service, floating button, settings screen) |
-| `kern/` | The brain: rules, bidding logic, screenshot recognition. Pure Kotlin, testable on a PC |
-| `attrappe-kern/`, `attrappe/` | A **fake game** ("Attrappe") to test the bot without the real game |
+| `core/` | The brain: rules, bidding logic, screenshot recognition. Pure Kotlin, testable on a PC |
+| `fakegame-core/`, `fakegame-app/` | A **fake game** ("FakeGame") to test the bot without the real game |
 | `e2e/` | Emulator test: the real app against the fake game |
-| `testbilder/` | Test screenshots used by the tests (not published – tests that need them are skipped) |
+| `testimages/` | Test screenshots used by the tests (not published – tests that need them are skipped) |
 
 ## License
 

@@ -12,14 +12,14 @@ this page lists what the **public ("oss") build** does, why it needs each permis
 |---|---|---|
 | **Accessibility service** (`BIND_ACCESSIBILITY_SERVICE`), with `canTakeScreenshot`, `canPerformGestures`, `canRetrieveWindowContent`, `canRequestFilterKeyEvents` | **Screenshots** to see the game (Android 11+), **taps and swipes** to play, **typing** into the *game's own* input fields (price filter, secondary password) through `ACTION_SET_TEXT`, the **volume keys** for the emergency stop, checking **which app is in front**, and locking the screen at the end of a run. **Limited to Idle Heroes in two layers:** Android itself only delivers the game's accessibility events
 (`android:packageNames="com.droidhang.ad"`); screenshots and taps are not limited by Android, so the app's own code limits
-them (no tap, no typing and no kept screenshot unless the game is in front, `SpielVorne.kt`, tested). You switch it on yourself, after the app explained it and you tapped **Agree**; without that OK the service does nothing. | `app/src/main/AndroidManifest.xml`, `app/src/main/res/xml/bedienungshilfe.xml` |
-| **Volume keys** | Key filtering is switched on **only while a run is active** and off again when it stops. Android hands every hardware key to such a filter; the app only looks at volume up/down, never swallows a key and never logs key codes. | `BotDienst.kt` (`onKeyEvent`, `setServiceInfo`) |
-| **Floating IH button / panel** | Drawn as an *accessibility overlay* (`TYPE_ACCESSIBILITY_OVERLAY`), which needs **no** extra "draw over other apps" permission. The optional pocket-mode shield uses the same type and is visible (coloured frame and label). | `SchwebeFenster.kt`, `TaschenSchild.kt` |
+them (no tap, no typing and no kept screenshot unless the game is in front, `GameInFront.kt`, tested). You switch it on yourself, after the app explained it and you tapped **Agree**; without that OK the service does nothing. | `app/src/main/AndroidManifest.xml`, `app/src/main/res/xml/accessibility_service.xml` |
+| **Volume keys** | Key filtering is switched on **only while a run is active** and off again when it stops. Android hands every hardware key to such a filter; the app only looks at volume up/down, never swallows a key and never logs key codes. | `BotService.kt` (`onKeyEvent`, `setServiceInfo`) |
+| **Floating IH button / panel** | Drawn as an *accessibility overlay* (`TYPE_ACCESSIBILITY_OVERLAY`), which needs **no** extra "draw over other apps" permission. The optional pocket-mode shield uses the same type and is visible (coloured frame and label). | `FloatingWindow.kt`, `PocketShield.kt` |
 | **Notifications** | **None.** | - |
 | `<queries>` for `com.droidhang.ad` | Lets **START** open the game. Not a permission. | `app/src/main/AndroidManifest.xml` |
 | `ACCESS_NETWORK_STATE` | Added automatically by the **Google ML Kit** library (used for a second opinion on numbers). The app's own code does not use it. | merged manifest (see below) |
 | **`INTERNET`** | **Not present.** The oss manifest explicitly removes it (`tools:node="remove"`), so even a library cannot add it, and the CI build fails if it ever appears. | `app/src/oss/AndroidManifest.xml`, `.github/workflows/build.yml` |
-| FileProvider (not exported) | Lets Android's share sheet read exactly one report ZIP, only when you tap *Share latest report*. | `app/src/oss/AndroidManifest.xml`, `app/src/oss/res/xml/berichte_teilen.xml` |
+| FileProvider (not exported) | Lets Android's share sheet read exactly one report ZIP, only when you tap *Share latest report*. | `app/src/oss/AndroidManifest.xml`, `app/src/oss/res/xml/share_reports.xml` |
 
 Not requested: contacts, SMS, phone, location, camera, microphone, storage, install packages, boot, background location.
 
@@ -43,16 +43,16 @@ report it as dynamic code loading; it is Google's library, not code of this proj
 4. **No reading of other apps.** The service is limited to Idle Heroes. To know which app is in front it uses only
    Android's window list (type, size, layer), the game's own window ids (learned from the game's events) and a flag of
    this app's own screen; it never reads the content of another app's window. Typing reads and fills only windows known
-   to be the game's (`TextEingabe.kt`).
+   to be the game's (`TextInput.kt`).
    **Fail closed:** the window list is checked again right before every tap or swipe; no tap, no typing and no screenshot
-   unless the game is in front, and no tap on a spot covered by another app's window (`SpielVorne.punktFrei`).
+   unless the game is in front, and no tap on a spot covered by another app's window (`GameInFront.pointFree`).
 5. **No screenshots of other apps.** A screenshot is kept only while Idle Heroes is alone in front (no other app, no
-   notification shade, no keyboard, never this app's own screen) - see `kern/.../SpielVorne.kt`. Nothing goes to your
+   notification shade, no keyboard, never this app's own screen) - see `core/.../GameInFront.kt`. Nothing goes to your
    gallery.
 6. **The secondary password is never logged**, never put into a report, never in Android backups, and is stored
    **encrypted with Android Keystore** (AES-GCM key in the hardware-backed keystore where available). While **Show** is
    ticked, the settings screen is protected with `FLAG_SECURE`.
-7. **No purchases:** the bot never taps the purchase "+" in the top bar (`TippSperre.kt`) and never acts on an old screenshot.
+7. **No purchases:** the bot never taps the purchase "+" in the top bar (`TapLock.kt`) and never acts on an old screenshot.
 8. **No hidden behaviour:** no random "human-like" delays, nothing hidden from the game or from you, and it slows down when
    the game says "Operated too frequently".
 
@@ -61,21 +61,21 @@ report it as dynamic code loading; it is Google's library, not code of this proj
 | What | Where | How long | How to delete |
 |---|---|---|---|
 | Settings (rules, budget, end time) | app settings (included in Android backups) | until uninstall | uninstall |
-| Your OK (consent) and first-start flag (`zustimmung.xml`) | app settings (**excluded** from backups, so a new phone asks again) | until uninstall | uninstall |
-| Secondary password (optional) | encrypted, own file `geheim` (excluded from backups) | until you clear the field | clear the field, or uninstall |
-| Log (`protokoll.txt`, `protokoll.alt.txt`, start time in `protokoll.beginn`) | app storage | no line older than 14 days (restarts every 7 days or at 2 MB) | **Delete reports, log and screenshots** |
+| Your OK (consent) and first-start flag (`consent.xml`) | app settings (**excluded** from backups, so a new phone asks again) | until uninstall | uninstall |
+| Secondary password (optional) | encrypted, own file `secret` (excluded from backups) | until you clear the field | clear the field, or uninstall |
+| Log (`logger.txt`, `logger.old.txt`, start time in `logger.start`) | app storage | no line older than 14 days (restarts every 7 days or at 2 MB) | **Delete reports, log and screenshots** |
 | Reports (settings without password, log, a few game screenshots, phone model and Android version) | app storage (`noBackupFilesDir`) | saved **after every run**, last 5, max. 14 days | **Delete reports, log and screenshots** |
 | Flight recorder (optional, off by default: last ~3 min of game screenshots) | app cache | cleared after the end-of-run report, leftovers after a crash at the next start | same button |
-| Unsure screenshots of the game | app storage (`noBackupFilesDir/bilder`), max. 12 files / 40 MB | max. 14 days | same button |
-| Shared report ZIP | app cache (`cache/geteilt`) | deleted on the next app start | automatic |
-| Run flag (`lauf.xml`) | app settings (excluded from backups) | while a run is active | automatic |
+| Unsure screenshots of the game | app storage (`noBackupFilesDir/images`), max. 12 files / 40 MB | max. 14 days | same button |
+| Shared report ZIP | app cache (`cache/shared`) | deleted on the next app start | automatic |
+| Run flag (`session.xml`) | app settings (excluded from backups) | while a run is active | automatic |
 
 The log goes to Android's system log (logcat) only in debug builds, never in release APKs. The accessibility service
 declares `android:isAccessibilityTool="false"`: it is a game helper, not an accessibility tool for people with
 disabilities.
 
 Every screenshot that is **saved** (reports, flight recorder, unsure screenshots) is blacked out outside the game window
-and under any other window on top of it (`SpielVorne.schwaerzen`). The game's window ids are kept only in memory.
+and under any other window on top of it (`GameInFront.blackOut`). The game's window ids are kept only in memory.
 
 Nothing of this leaves the phone unless **you** share a report (or, with **Share log only**, just the log) through
 Android's share sheet.
@@ -86,23 +86,23 @@ Android's share sheet.
 |---|---|
 | No internet | `app/src/oss/AndroidManifest.xml` removes `INTERNET`. After building, check the merged manifest: `app/build/intermediates/merged_manifests/ossRelease/` or run `aapt dump permissions app-oss-release.apk` - you should see no `INTERNET`. In Android: Settings -> Apps -> IH Auction Bot -> Permissions. |
 | Only ML Kit adds `ACCESS_NETWORK_STATE` | `app/build.gradle.kts` (dependency `play-services-mlkit-text-recognition`); the oss and main manifests do not declare it. |
-| No network code in our code | Search the source: `grep -rn "java.net\|HttpURLConnection\|Socket\|okhttp" app/src/main app/src/oss kern/src/main` should find nothing.  |
-| What the accessibility service can do | `app/src/main/res/xml/bedienungshilfe.xml`, `BotDienst.kt` (screenshots: `takeScreenshot`, taps: `dispatchGesture`, lock screen: `GLOBAL_ACTION_LOCK_SCREEN`). |
-| Typing only into the game | `TextEingabe.kt` (`vomSpiel`, `erlaubt`). |
-| Password storage | `TextEingabe.kt` (`object Geheim`: `setzeZweitpasswort`, `zweitpasswort`, Android Keystore alias `ih_zweitpasswort`, own file `geheim`), `app/src/main/res/xml/sicherung.xml` and `sicherung_alt.xml` (that file is excluded from backups). |
-| Password not logged | Search for the password accessors: `Geheim.zweitpasswort(` is only called to type it into the game (`BotDienst.kt`) and to show it in the settings field (`EinstellungenActivity.kt`); reports are built in `kern/.../bericht/Bericht.kt` and `app/.../BerichtSender.kt` without it, and no screenshot is kept while the password window is open. |
+| No network code in our code | Search the source: `grep -rn "java.net\|HttpURLConnection\|Socket\|okhttp" app/src/main app/src/oss core/src/main` should find nothing.  |
+| What the accessibility service can do | `app/src/main/res/xml/accessibility_service.xml`, `BotService.kt` (screenshots: `takeScreenshot`, taps: `dispatchGesture`, lock screen: `GLOBAL_ACTION_LOCK_SCREEN`). |
+| Typing only into the game | `TextInput.kt` (`fromGame`, `allowed`). |
+| Password storage | `TextInput.kt` (`object Secret`: `setSecondaryPassword`, `secondaryPassword`, Android Keystore alias `ih_secondaryPassword`, own file `secret`), `app/src/main/res/xml/backup_rules.xml` and `backup_rules_legacy.xml` (that file is excluded from backups). |
+| Password not logged | Search for the password accessors: `Secret.secondaryPassword(` is only called to type it into the game (`BotService.kt`) and to show it in the settings field (`SettingsActivity.kt`); reports are built in `core/.../report/Report.kt` and `app/.../ReportSender.kt` without it, and no screenshot is kept while the password window is open. |
 | No uploads / recording / self-update | Search the source with the command below the table; it finds no such code. |
-| Limited to the game | `app/src/main/res/xml/bedienungshilfe.xml` (`packageNames`); `kern/.../SpielVorne.kt` (`FensterZuordnung`: which app is in front without reading other windows, which frames may be kept; tested); `KnopfSichtbarkeit.kt` (allow-list). |
-| Your OK first | `EinstellungenActivity.kt` (dialog before the accessibility settings and on first start); `BotDienst.kt` does nothing until the OK is stored. |
-| Update button only opens a page | `app/src/oss/kotlin/.../EinstellungenZusatz.kt`. |
-| Never buys with the top bar | `kern/.../TippSperre.kt` (checked before **every** tap) and its tests (`kern/src/test/.../SicherheitUndScrollenTest.kt`). |
-| Report sharing | `app/src/oss/kotlin/.../BerichtTeilen.kt` and `app/src/oss/res/xml/berichte_teilen.xml` (one ZIP, read-only). |
+| Limited to the game | `app/src/main/res/xml/accessibility_service.xml` (`packageNames`); `core/.../GameInFront.kt` (`WindowAssignment`: which app is in front without reading other windows, which frames may be kept; tested); `ButtonVisibility.kt` (allow-list). |
+| Your OK first | `SettingsActivity.kt` (dialog before the accessibility settings and on first start); `BotService.kt` does nothing until the OK is stored. |
+| Update button only opens a page | `app/src/oss/kotlin/.../SettingsExtra.kt`. |
+| Never buys with the top bar | `core/.../TapLock.kt` (checked before **every** tap) and its tests (`core/src/test/.../SafetyAndScrollingTest.kt`). |
+| Report sharing | `app/src/oss/kotlin/.../ReportSharing.kt` and `app/src/oss/res/xml/share_reports.xml` (one ZIP, read-only). |
 | Test-only receiver | `app/src/debug/AndroidManifest.xml` adds a test broadcast receiver for the emulator test. It is in the **debug** build type only, **never in release APKs**, and it requires the `DUMP` permission (only `adb shell` has it). |
 
 Search for upload, recording, install and dynamic-code code (should find nothing):
 
 ```bash
-grep -rniE "upload|MediaProjection|PackageInstaller|DexClassLoader|java\.net|HttpURLConnection" app/src kern/src
+grep -rniE "upload|MediaProjection|PackageInstaller|DexClassLoader|java\.net|HttpURLConnection" app/src core/src
 ```
 
 The main manifest (`app/src/main/AndroidManifest.xml`) declares **no** `uses-permission` at all; everything in the final
@@ -156,5 +156,5 @@ We will look at reports on a best-effort basis; this is a hobby project without 
 
 ## Note on the test images
 
-The real game screenshots the recognition tests use (`testbilder/`) are **not published** (the owner's privacy, since
+The real game screenshots the recognition tests use (`testimages/`) are **not published** (the owner's privacy, since
 29.11.2026). In this repository, every test that needs one is skipped; the app itself contains no screenshots.

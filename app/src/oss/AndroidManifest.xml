@@ -10,8 +10,8 @@
 
     <application>
         <!-- Review round 3 (Nov 23): Google ML Kit's start-up provider. A library merges it into the app, and Android
-             starts every provider at each start of the app - so ML Kit was set up (and could log its use) even with the
-             setting "Google text recognition" off. Removed here; MlKitLeser sets ML Kit up itself (MlKit.initialize),
+             starts every provider at each start of the app - so ML Kit what set up (and could log its use) even with the
+             setting "Google text recognition" off. Removed here; MlKitReader sets ML Kit up itself (MlKit.initialize),
              only when the setting is on. The CI step "Components of the debug APK" prints what is left. -->
         <provider
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
@@ -19,15 +19,15 @@
             tools:node="remove" />
 
         <!-- Sharing a report: read-only access for the app the player picks, only to the one ZIP file in
-             cache/geteilt/ (res/xml/berichte_teilen.xml). Not exported. -->
+             cache/shared/ (res/xml/share_reports.xml). Not exported. -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.berichte"
+            android:authorities="${applicationId}.reports"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/berichte_teilen" />
+                android:resource="@xml/share_reports" />
         </provider>
     </application>
 </manifest>

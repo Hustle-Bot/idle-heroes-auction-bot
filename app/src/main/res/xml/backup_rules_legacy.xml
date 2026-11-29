@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11: settings are included in the backup, the secrets file secret.xml (secondary password) never. The run
+     file session.xml ("a run is active") never either: restored on another phone it would lock the screen there.
+     Review round 2 (Nov 23): the player's consent (consent.xml) never either - it has to be given on every phone
+     (older versions kept it in settings.xml; it is moved once, see Consent). Nor the game's window ids
+     (window.xml): they only count until the phone restarts.
+     Review round 3 (Nov 23): they are no longer saved at all; the service deletes window.xml of older versions. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+    <exclude domain="sharedpref" path="secret.xml" />
+    <exclude domain="sharedpref" path="session.xml" />
+    <exclude domain="sharedpref" path="consent.xml" />
+    <exclude domain="sharedpref" path="window.xml" />
+</full-backup-content>
