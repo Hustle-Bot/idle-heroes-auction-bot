@@ -26,7 +26,7 @@ idle-heroes-bot/
       AuctionBot.kt      The bot: one step per screenshot (look -> decide -> tap/swipe/wait). The big one (~4200 lines).
       Modelle.kt          Data: Place (screen/place), Row (list row), Screen (what the recognizer saw), Button, Message, Offer, Spot.
       SearchRule.kt        Rule: copy tier, min/max price, max time left; highestBid = maxPrice + 1; buyoutMax (null = never buy out).
-      Decider.kt      Decides per row: PlaceBid / Rebid / LetGo / Skip / Wait.
+      Decider.kt      Decides per row: Bid / Rebid / LetGo / Skip / Wait.
       BidManager.kt Bookkeeping of own bids (limit 50, outbid, won/lost estimate).
       StopCondition.kt   StopReason (stop reasons + texts) and the stop conditions (goal, time, budget, ...).
       TapLock.kt       SAFETY LOCK checked before EVERY tap/swipe (top bar, bottom edge, steady windows only).
@@ -55,11 +55,11 @@ idle-heroes-bot/
                    NOT in the public repository (owner's privacy): there, tests that need them are skipped.
 ```
 
-Kotlin source package for all modules is `io.github.hustlebot.ihauctionbot.*` (`.kern`, `.app`, `.fakegame`). The oss
+Kotlin source package for all modules is `io.github.hustlebot.ihauctionbot.*` (`.core`, `.app`, `.fakegame`). The oss
 **application id** is `io.github.hustlebot.ihauctionbot`.
 
 ### The loop in one paragraph
-`BotService` takes a screenshot -> `kern` recognizer (`Recognizer`) turns it into a `Screen` (place `Place`, rows `Row`,
+`BotService` takes a screenshot -> `core` recognizer (`Recognizer`) turns it into a `Screen` (place `Place`, rows `Row`,
 buttons `GameButton`, numbers) -> `AuctionBot` decides an `Action` (tap / swipe / wait / stop) -> `TapLock` checks it ->
 `BotService` performs the gesture -> the next screenshot confirms what happened. The bot never assumes a tap worked.
 
@@ -124,7 +124,7 @@ change touches one of them, say so before doing anything.
   emulator console's keys never arrive). If the keys still do not arrive, the test triggers the same emergency stop through
   the debug test control (`TEST_EMERGENCY_STOP`) and prints "EMULATOR LIMITATION - needs a phone test" (never "passed").
   If the bot stops by itself, the test reports it as an error, wakes the screen and starts it again (`TEST_STATUS`).
-- Add or update a test with every behavior change in `kern`. Do not change files in `testimages/`.
+- Add or update a test with every behavior change in `core`. Do not change files in `testimages/`.
 
 ## 6. How to read a report
 
@@ -148,7 +148,7 @@ Useful log lines: `Start. Rules: ...`, `Bid placed: C- for 17 SG`, `Bid arrived:
 2. Check the basics: accessibility service on, restricted settings allowed (Android 13+), game on the *Bidding Market*, rule on, screen on, no notification covering the top right.
 3. Read the log from the end (see section 6). Map the last stop reason to `StopReason` (`core/.../StopCondition.kt`).
 4. Typical causes: unsupported screen size, an overlay or notification covering the SG balance, slow network (bid "did NOT arrive"), pocket-mode shield swallowing taps (switch to "Nothing"), wrong secondary password, 50-bid limit.
-5. Prefer settings changes over code changes. If code must change, reproduce it in a `kern` test first (the fake game helps).
+5. Prefer settings changes over code changes. If code must change, reproduce it in a `core` test first (the fake game helps).
 6. Tell the player honestly what you cannot know without the real game.
 
 ## 8. What NOT to do
@@ -165,7 +165,7 @@ Useful log lines: `Start. Rules: ...`, `Bid placed: C- for 17 SG`, `Bid arrived:
 - Do not claim you tested on the real game; you probably cannot.
 - Do not guess the real phone's behavior: mark open points as "to be verified on a device".
 
-Kern (Nov 22): reconnect after "Lost connection" is `AuctionBot.connectionLost` (constructor `maxReconnects = 5`, 0 = stop
+Core (Nov 22): reconnect after "Lost connection" is `AuctionBot.connectionLost` (constructor `maxReconnects = 5`, 0 = stop
 at once; counter `AuctionBot.reconnects`; timings in `Pace.connectionWaitMs` / `reconnectMaxMs`). Buyout: see
 section 4, rule 1 (`AuctionBot.buyoutWindow`, `checkBuyout`; counter `AuctionBot.buyoutBought`). Long-run simulator with
 overnight disturbances: `core/src/test/.../EnduranceGame.kt` (`Scenario`), runs in `EnduranceRunTest.kt`.

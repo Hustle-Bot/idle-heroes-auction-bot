@@ -4,7 +4,7 @@
     <!-- Shared part. This manifest has no permissions: the player turns the accessibility service on in
          Android's settings. -->
 
-    <!-- START in the app opens Idle Heroes (Google Play): Android 11+ only shows on app to another app if it is named
+    <!-- START in the app opens Idle Heroes (Google Play): Android 11+ only shows an app to another app if it is named
          here. Only this one app, no permission. -->
     <queries>
         <package android:name="com.droidhang.ad" />

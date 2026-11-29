@@ -38,7 +38,7 @@ data class GameSetting(
  */
 class Game(val builder: ImageBuilder, val config: GameSetting = GameSetting(), start: Long = 0, private val foreign: Image? = null) {
 
-    enum class ViewKind { MARKET, BID, PASSWORD, CONFIRM, FILTER, SORT, MY_LIST, FOREIGN }
+    enum class ViewKind { MARKET, BID, PASSWORD, CONFIRM, FILTER, SORT, MY, FOREIGN }
     enum class Standing { NONE, LEADING, OUTBID }
 
     class Copy(val num: Int, val stats: List<Int>, var price: Int, val endAt: Long) {
@@ -178,7 +178,7 @@ class Game(val builder: ImageBuilder, val config: GameSetting = GameSetting(), s
         if (loading(current)) return builder.load()
         return when (shownView) {
             ViewKind.MARKET -> builder.market(marketList(current).map { row(it, current, inMarket = true) }, offsetMarket, messageUntil > current)
-            ViewKind.MY_LIST -> builder.myBids(myList(current).map { row(it, current, inMarket = false) }, offsetMine, records(current))
+            ViewKind.MY -> builder.myBids(myList(current).map { row(it, current, inMarket = false) }, offsetMine, records(current))
             ViewKind.BID -> builder.bidWindowImage(dialog?.price, minus7Until > current)
             ViewKind.FILTER -> if (filterSelfPaint) builder.filter(filterText[0], filterText[1]) else builder.filter(null, null)
             ViewKind.PASSWORD -> builder.password(if (filterSelfPaint) passwordText.length else null)
@@ -208,7 +208,7 @@ class Game(val builder: ImageBuilder, val config: GameSetting = GameSetting(), s
         when (shownView) {
             ViewKind.MARKET -> market(x, y, current)
             ViewKind.BID -> bidWindowTap(x, y, current)
-            ViewKind.MY_LIST -> myBidsImage(x, y, current)
+            ViewKind.MY -> myBidsImage(x, y, current)
             ViewKind.FILTER -> filterWindow(x, y, current)
             ViewKind.PASSWORD -> passwordWindow(x, y, current)
             ViewKind.CONFIRM -> confirmWindowTap(x, y, current)
@@ -229,7 +229,7 @@ class Game(val builder: ImageBuilder, val config: GameSetting = GameSetting(), s
         if (loading(current)) return
         when (shownView) {
             ViewKind.MARKET -> offsetMarket = (offsetMarket + d).coerceIn(0, maxOffset(marketList(current).size, ImageBuilder.MARKET_FIRST))
-            ViewKind.MY_LIST -> offsetMine = (offsetMine + d).coerceIn(0, maxOffset(myList(current).size, ImageBuilder.MY_FIRST))
+            ViewKind.MY -> offsetMine = (offsetMine + d).coerceIn(0, maxOffset(myList(current).size, ImageBuilder.MY_FIRST))
             else -> Unit
         }
     }
@@ -294,7 +294,7 @@ class Game(val builder: ImageBuilder, val config: GameSetting = GameSetting(), s
             }
         }
         val k = rowAt(list, x, y, ImageBuilder.MY_FIRST, offsetMine, ImageBuilder.MY_TOP) ?: return
-        openArea(k, ViewKind.MY_LIST, current)
+        openArea(k, ViewKind.MY, current)
     }
 
     /** Left menu: Auction Market / Bidding Market / My Biddings. */
@@ -308,7 +308,7 @@ class Game(val builder: ImageBuilder, val config: GameSetting = GameSetting(), s
             }
             in 460..520 -> {
                 offsetMine = config.myOffsetOnOpen
-                shownView(ViewKind.MY_LIST, current)
+                shownView(ViewKind.MY, current)
             }
             else -> return false
         }

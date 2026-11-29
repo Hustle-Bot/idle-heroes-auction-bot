@@ -30,7 +30,7 @@ object PcImages : Images {
         val img = java.awt.image.BufferedImage(b.widthPx, b.heightPx, java.awt.image.BufferedImage.TYPE_INT_RGB)
         img.setRGB(0, 0, b.widthPx, b.heightPx, b.pixel, 0, b.widthPx)
         File("build/fakegame").mkdirs()
-        ImageIO.write(img, "png", File("build/fakegame-app/$name.png"))
+        ImageIO.write(img, "png", File("build/fakegame/$name.png"))
     }
 }
 

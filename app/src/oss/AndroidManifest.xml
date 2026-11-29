@@ -10,7 +10,7 @@
 
     <application>
         <!-- Review round 3 (Nov 23): Google ML Kit's start-up provider. A library merges it into the app, and Android
-             starts every provider at each start of the app - so ML Kit what set up (and could log its use) even with the
+             starts every provider at each start of the app - so ML Kit was set up (and could log its use) even with the
              setting "Google text recognition" off. Removed here; MlKitReader sets ML Kit up itself (MlKit.initialize),
              only when the setting is on. The CI step "Components of the debug APK" prints what is left. -->
         <provider

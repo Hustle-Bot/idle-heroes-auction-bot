@@ -154,7 +154,7 @@ class BotAgainstFakeTest {
                 "-7 ${s.limitMessages}, won ${s.won}, forbidden ${s.forbidden}, end ${l.end}",
         )
         java.io.File("build/fakegame").mkdirs()
-        java.io.File("build/fakegame-app/run-${System.identityHashCode(l)}.txt").writeText(
+        java.io.File("build/fakegame/run-${System.identityHashCode(l)}.txt").writeText(
             "--- Bot ---\n" + logs.getValue(l).joinToString("\n") + "\n--- Fake game ---\n" + l.game.log.joinToString("\n"),
         )
         return reportText(l)

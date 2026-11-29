@@ -13,6 +13,9 @@ Version numbers are `1.N`, where `N` is the number of the GitHub Actions run tha
 - My Biddings: copies that were outbid when a pass began are checked again at its end; a stale list is refreshed once.
 - The real game screenshots used by the recognition tests are no longer published (privacy); tests that need them are
   skipped in this repository. The app never contained any.
+- The public repository is in English everywhere: code names, files and folders (`core/`, `fakegame-core/`,
+  `fakegame-app/`). **Updating from v1.10:** the app's settings, your consent and the secondary password are stored
+  under new names, so enter them again and switch the accessibility service on again.
 
 ## First public release
 

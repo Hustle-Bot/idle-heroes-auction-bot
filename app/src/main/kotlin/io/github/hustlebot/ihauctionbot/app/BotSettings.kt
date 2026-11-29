@@ -269,7 +269,7 @@ object GameStore {
  * 5 new copies. Own file, so that neither saving the settings nor the end of a run deletes it.
  */
 object LearnStore {
-    private const val FILE = "lernwerte"
+    private const val FILE = "learnedValues"
     private const val SWIPE = "swipeRatio"
 
     /** Learned swipe ratio, or null (nothing learned yet / unusable value). */

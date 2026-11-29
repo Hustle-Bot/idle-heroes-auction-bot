@@ -27,9 +27,9 @@ ATT=io.github.hustlebot.ihauctionbot.fakegame
 ATT_ACT="$ATT/io.github.hustlebot.ihauctionbot.fakegame.app.GameActivity"
 RUN_MIN="${RUN_MIN:-4}"
 
-time() { adb shell date +%s%3N | tr -d '\r'; }
+now_ms() { adb shell date +%s%3N | tr -d '\r'; }
 image() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
-note() { echo "$(time) $*" | tee -a "$OUT/flow.txt"; }
+note() { echo "$(now_ms) $*" | tee -a "$OUT/flow.txt"; }
 steuer() { adb shell am broadcast -n "$STEUER" -a "$BOT.$1" "${@:2}" | grep -v '^Broadcasting' | tee -a "$OUT/flow.txt"; }
 # Small preview image as text in the GitHub log (the screenshots in the artifact cannot be fetched from the cloud).
 vorschau() { adb exec-out screencap > "$OUT/$1.raw" 2>/dev/null && python3 e2e/preview.py "$OUT/$1.raw" "$1" 8; rm -f "$OUT/$1.raw"; }

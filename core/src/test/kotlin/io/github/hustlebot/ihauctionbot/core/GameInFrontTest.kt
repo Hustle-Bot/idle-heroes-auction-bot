@@ -294,7 +294,7 @@ class GameInFrontTest {
         assertFalse(GameInFront.pointFree(list, games, 1000, 30), "under the status bar")
         assertTrue(GameInFront.pointFree(list, games, 2000, 550), "next to the chat head")
         assertTrue(GameInFront.pointFree(list, games, 1000, 400), "below the strip")
-        // The edges: the window's bounds are [links, links + width).
+        // The edges: the window's bounds are [left, left + width).
         assertFalse(GameInFront.pointFree(list, games, 2400, 500))
         assertTrue(GameInFront.pointFree(list, games, 2565, 665))
     }
