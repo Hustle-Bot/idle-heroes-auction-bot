@@ -19,6 +19,19 @@ computer, see below). The public build has **no internet permission at all**.
 > - **Under 18?** Only with a parent's or guardian's OK.
 > - If you are not sure, **do not use it** on an account you care about.
 
+## Quick start
+
+1. **Download** `IH-Auction-Bot.apk` from the [Releases page](https://github.com/Hustle-Bot/idle-heroes-auction-bot/releases)
+   and compare its SHA-256 checksum with the one in the release notes ([SECURITY.md](SECURITY.md)).
+2. **Install** it (allow your browser or file manager to install apps; keep Play Protect on).
+3. **Open the app**, read the explanation, tap **Agree** and switch on the accessibility service *IH Auction Bot*.
+4. **Set** one rule (tier and maximum price), an **SG budget** and an **end time**.
+5. Tap the big green **START** in the app (or, in the game's *Bidding Market*, the round **IH** button, then
+   **▶ Start**). Stop: **STOP** in the app or **■ Stop** on the IH button; emergency stop: press volume down 3 times.
+
+Details: [GUIDE.md](GUIDE.md). **Your phone is not 2712 x 1220 (20:9)?** Give your AI assistant (for example Claude
+Code) prompt A from [AI_PROMPT.md](AI_PROMPT.md): it adapts the bot to your phone and installs it with you.
+
 ## What it does
 
 - Sets the game's own **filter** (tier and min/max price), sorts the list, and **scrolls the Bidding Market** by itself.
