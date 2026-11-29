@@ -60,7 +60,7 @@ class BidFieldImagesTest {
      * never read as another one – so the digits not learned yet (2, 3, 6, 7) show as '?', not as a wrong number.
      */
     @Test
-    fun `cross-check - a digit of the bid field that what not learned is never read as another one`() {
+    fun `cross-check - a digit of the bid field that was not learned is never read as another one`() {
         val samples = listOf(
             Triple(TestImages.loadImage("bid-window"), Recognizer.BID_FIELD, "19"),
             Triple(TestImages.loadImage("bid-window-b-without-buyout-1"), Recognizer.BID_FIELD, "54"),

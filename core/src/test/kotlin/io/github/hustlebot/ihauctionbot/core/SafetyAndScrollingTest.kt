@@ -150,7 +150,7 @@ class SafetyAndScrollingTest {
     // ---------------- Loading screen ----------------
 
     @Test
-    fun `loading screen after on action - just wait up to 30 seconds, tap nothing`() {
+    fun `loading screen after an action - just wait up to 30 seconds, tap nothing`() {
         var n = 0
         val reader = ScreenReader {
             n++
@@ -263,7 +263,7 @@ class SafetyAndScrollingTest {
     }
 
     @Test
-    fun `scrolling - never tap a row while bidding as long as the list is quietFor sliding`() {
+    fun `scrolling - never tap a row while bidding as long as the list is still sliding`() {
         val game = GameFake(start)
         game.pixelExact = true
         game.withConfirm = false

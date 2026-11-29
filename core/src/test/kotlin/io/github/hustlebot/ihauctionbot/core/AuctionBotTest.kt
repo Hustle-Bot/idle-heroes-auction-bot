@@ -823,7 +823,7 @@ class AuctionBotTest {
     }
 
     @Test
-    fun `list quietFor shows the old rank after Confirm - refreshing helps`() {
+    fun `list still shows the old rank after Confirm - refreshing helps`() {
         val game = GameFake(start)
         game.filterNeedsRefresh = true
         // Before, C was set (purple badge); B- is wanted (green badge).
@@ -836,7 +836,7 @@ class AuctionBotTest {
     }
 
     @Test
-    fun `input reports ok, but the field quietFor says 99999999 - check prices ourselves`() {
+    fun `input reports ok, but the field still says 99999999 - check prices ourselves`() {
         val game = GameFake(start)
         game.inputHasNoEffect = true
         game.row("C-", 26, 60, 6, 6, 6)
@@ -1515,7 +1515,7 @@ class AuctionBotTest {
     }
 
     @Test
-    fun `SG briefly unreadable - the balance read last quietFor applies`() {
+    fun `SG briefly unreadable - the balance read last still applies`() {
         val game = GameFake(start)
         game.withConfirm = false
         game.row("C-", 15, 300, 1, 2, 3)
@@ -1802,7 +1802,7 @@ class AuctionBotTest {
     }
 
     @Test
-    fun `just bid again, row quietFor shows the hammer - do not bid again right away`() {
+    fun `just bid again, row still shows the hammer - do not bid again right away`() {
         val game = GameFake(start)
         game.withConfirm = false
         game.signDelayMs = 3000
@@ -1901,7 +1901,7 @@ class AuctionBotTest {
     }
 
     @Test
-    fun `message does not go away - bot quietFor bids on the free row, never tapped at the top`() {
+    fun `message does not go away - bot still bids on the free row, never tapped at the top`() {
         // Nov 11 22:05: keep bidding, no matter which message (except -7). The message lies over row 2; row 1 is free.
         val game = GameFake(start)
         game.messageAlways = true
@@ -1913,7 +1913,7 @@ class AuctionBotTest {
     }
 
     @Test
-    fun `message over the list - the bot must know what readScreen under it`() {
+    fun `message over the list - the bot must know what lies under it`() {
         val bot = AuctionBot(listOf(cMinus), StopCondition(), { Screen.UNKNOWN })
         val m = Message(1224, yTop = 537, yBottom = 681)
         fun z(i: Int, id: Int?, covered: Boolean = false) = Row(

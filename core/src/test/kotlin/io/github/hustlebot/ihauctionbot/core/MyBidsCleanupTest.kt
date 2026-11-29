@@ -159,7 +159,7 @@ class MyBidsCleanupTest {
     }
 
     @Test
-    fun `after the X two rows are missing (on auction ended at the same time) - no reason to stop`() {
+    fun `after the X two rows are missing (an auction ended at the same time) - no reason to stop`() {
         val game = GameFake(start)
         val m = fullList(game)
         var once = false
@@ -183,7 +183,7 @@ class MyBidsCleanupTest {
     }
 
     @Test
-    fun `X opens on unknown window - tap nothing more, stop with a request for a screenshot`() {
+    fun `X opens an unknown window - tap nothing more, stop with a request for a screenshot`() {
         val game = GameFake(start)
         fullList(game)
         game.crossOpensWindow = true
@@ -228,7 +228,7 @@ class MyBidsCleanupTest {
     }
 
     @Test
-    fun `after closing that Bid window old screenshots quietFor show it - its X is not tapped a second time`() {
+    fun `after closing that Bid window old screenshots still show it - its X is not tapped a second time`() {
         // Nov 23 (fake-game test with 2 s delay): the X of the window was tapped again on an old screenshot – into the
         // top bar of My Biddings. Old screenshots of the closed window are now waited out.
         val game = GameFake(start)
@@ -463,7 +463,7 @@ class MyBidsCleanupTest {
     }
 
     @Test
-    fun `outbid copy quietFor shows the clock in My Biddings - refresh once, then bid again`() {
+    fun `outbid copy still shows the clock in My Biddings - refresh once, then bid again`() {
         // Nov 26 (owner): "if it sees I was outbid and My Biddings does not show it yet, refresh My Biddings".
         val game = GameFake(start)
         game.withConfirm = false
@@ -514,7 +514,7 @@ class MyBidsCleanupTest {
     }
 
     @Test
-    fun `own count too high (auctions already over) - short look, quietFor room, keep bidding`() {
+    fun `own count too high (auctions already over) - short look, still room, keep bidding`() {
         val game = GameFake(start)
         game.withConfirm = false
         game.filter = "B"

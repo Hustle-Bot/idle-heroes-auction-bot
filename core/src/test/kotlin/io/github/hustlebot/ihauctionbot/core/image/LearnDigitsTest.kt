@@ -9,7 +9,7 @@ import javax.imageio.ImageIO
 /**
  * Nov 11: crops from the error reports from the phone (folder testimages/digits, full resolution) that the
  * bot could NOT read back then. The correct value is in the file name (read off by hand):
- * <report>_<nr>_<art>_<value>.png – report: time of the error report, art: price, buyout, time, current,
+ * <report>_<nr>_<kind>_<value>.png – report: time of the error report, art: price, buyout, time, current,
  * confirm, value, counter.
  * Nov 12: "counter" = "Bidding Items: N" in My Biddings (crop exactly Recognizer.COUNTER_FIELD). On the phone
  * "49" was not readable: the 9 was one pixel row lower than on the JPG test images and therefore too similar to the 0.

@@ -20,7 +20,7 @@
     android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
-    android:description="@string/service_beschreibung"
+    android:description="@string/service_description"
     android:isAccessibilityTool="false"
     android:notificationTimeout="100"
     android:packageNames="com.droidhang.ad" />

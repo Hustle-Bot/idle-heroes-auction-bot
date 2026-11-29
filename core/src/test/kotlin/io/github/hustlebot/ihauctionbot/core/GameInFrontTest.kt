@@ -36,7 +36,7 @@ class GameInFrontTest {
     }
 
     @Test
-    fun `notification shade or heads-up over the game - quietFor the game in front, but nothing is kept`() {
+    fun `notification shade or heads-up over the game - still the game in front, but nothing is kept`() {
         val shadow = Window(Kind.SYSTEM, active = true, overlayLayer = 12, widthPx = 2712, heightPx = 1220)
         val list = listOf(shadow, gameWindow.copy(active = false), statusBar)
         assertEquals(Situation.GAME, GameInFront.situation(list, games, own), "the shade is no app – no stop")
@@ -71,7 +71,7 @@ class GameInFrontTest {
     }
 
     @Test
-    fun `on app that is not on the allow-list counts as another app`() {
+    fun `an app that is not on the allow-list counts as another app`() {
         val otherIhWindow = Window(Kind.APP, "com.droidhang.other", active = true)
         assertEquals(Situation.FOREIGN, GameInFront.situation(listOf(otherIhWindow), games, own))
         assertFalse(GameInFront.imageFree(listOf(otherIhWindow), games, thin))
@@ -105,7 +105,7 @@ class GameInFrontTest {
     }
 
     @Test
-    fun `leaving the game - stop about 2 s after the game what last seen, but at least 1 s after noticing`() {
+    fun `leaving the game - stop about 2 s after the game was last seen, but at least 1 s after noticing`() {
         // Game last seen at 10_000, the other app noticed at 10_900 (poll every second).
         assertEquals(12_000, GameInFront.stopAt(foreignSinceMs = 10_900, gameLastMs = 10_000, deadline = 2_000, atLeast = 1_000))
         // Noticed late (the check hung): still at least 1 s of tolerance.
@@ -134,7 +134,7 @@ class GameInFrontTest {
     }
 
     @Test
-    fun `only events of on allowed game app teach a window`() {
+    fun `only events of an allowed game app teach a window`() {
         val z = WindowAssignment()
         assertFalse(z.learn(9, otherPackage, games), "an event of another app (cannot come because of packageNames) teaches nothing")
         assertFalse(z.learn(9, null, games))
@@ -145,7 +145,7 @@ class GameInFrontTest {
     }
 
     @Test
-    fun `on app window that is not the game - another app, without asking it anything`() {
+    fun `an app window that is not the game - another app, without asking it anything`() {
         val z = WindowAssignment()
         z.learn(7, game, games)
         // Just appeared: not judged yet (its event may still come) – unclear, nothing kept.
@@ -202,7 +202,7 @@ class GameInFrontTest {
     }
 
     @Test
-    fun `game not learned yet (service started while it what in front) - counts as another app, fail closed`() {
+    fun `game not learned yet (service started while it was in front) - counts as another app, fail closed`() {
         val z = WindowAssignment()
         z.classify(raw(gameRaw), false, own, 0)
         val list = z.classify(raw(gameRaw), false, own, long)

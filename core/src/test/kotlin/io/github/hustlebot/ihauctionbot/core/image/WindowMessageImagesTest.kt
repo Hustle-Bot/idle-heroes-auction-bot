@@ -72,7 +72,7 @@ class WindowMessageImagesTest {
      * Bid window – here with a synthetic unknown band (1000 px, over the Bid button) on some images.
      */
     @Test
-    fun `real Bid window with on unknown band on top - pause, no tap while it is there, Bid for 54 once it is gone`() {
+    fun `real Bid window with an unknown band on top - pause, no tap while it is there, Bid for 54 once it is gone`() {
         val bMinus = SearchRule("B-", 10, 54, maxTimeLeftMin = 5)
         val row = Row(
             topY = 314, price = 53, buyoutPrice = null, timeLeftSec = 120, hasTimeLeft = true,

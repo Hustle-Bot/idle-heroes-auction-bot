@@ -24,9 +24,9 @@ idle-heroes-bot/
   core/            "core": pure Kotlin (JVM). Rules, decisions, the bot state machine, screenshot recognition, reports.
     src/main/kotlin/io/github/hustlebot/ihauctionbot/core/
       AuctionBot.kt      The bot: one step per screenshot (look -> decide -> tap/swipe/wait). The big one (~4200 lines).
-      Modelle.kt          Data: Place (screen/place), Row (list row), Screen (what the recognizer saw), Button, Message, Offer, Spot.
+      Models.kt          Data: Place (screen/place), Row (list row), Screen (what the recognizer saw), GameButton, Message, Offer, Spot.
       SearchRule.kt        Rule: copy tier, min/max price, max time left; highestBid = maxPrice + 1; buyoutMax (null = never buy out).
-      Decider.kt      Decides per row: Bid / Rebid / LetGo / Skip / Wait.
+      Decider.kt      Decides per row: PlaceBid / Rebid / LetGo / Skip / Wait.
       BidManager.kt Bookkeeping of own bids (limit 50, outbid, won/lost estimate).
       StopCondition.kt   StopReason (stop reasons + texts) and the stop conditions (goal, time, budget, ...).
       TapLock.kt       SAFETY LOCK checked before EVERY tap/swipe (top bar, bottom edge, steady windows only).
@@ -43,14 +43,14 @@ idle-heroes-bot/
     BotService.kt          The accessibility service: screenshots, gestures, floating IH button, lock screen, volume-key emergency stop.
     FloatingWindow.kt     Floating IH button + panel + the dim-screen overlay.
     PocketShield.kt      Touch shield (stop-on-touch / pocket mode) as accessibility overlays.
-    SettingsActivity.kt, Settings.kt   Settings screen and how settings are saved.
+    SettingsActivity.kt, BotSettings.kt   Settings screen and how settings are saved.
     TextInput.kt        Typing into the GAME's fields; `object Secret` = encrypted secondary password (Android Keystore).
     ReportSender.kt      Builds reports + flight recorder on the phone. src/oss/.../ReportSharing.kt = share a report as a ZIP.
     MlKitReader.kt         Second opinion for numbers via Google Play services ML Kit.
-    BotState.kt, Helfer.kt, UiKit.kt   State, helpers, UI building blocks.
-  fakegame-core/   "Fake game" (Fakegame): redraws the game's screens from the real test screenshots and reacts to taps. Pure JVM tests.
+    BotState.kt, Helpers.kt, UiKit.kt   State, helpers, UI building blocks.
+  fakegame-core/   "Fake game" (FakeGame): redraws the game's screens from the real test screenshots and reacts to taps. Pure JVM tests.
   fakegame-app/        Android app wrapper of the fake game (for the emulator).
-  e2e/             emulator-test.sh (+ check.py checks results): the REAL app against the fake game in on Android emulator.
+  e2e/             emulator-test.sh (+ check.py checks results): the REAL app against the fake game in an Android emulator.
   testimages/      Real test screenshots (reference size) used by recognition tests and the fake game. Never edit them.
                    NOT in the public repository (owner's privacy): there, tests that need them are skipped.
 ```
@@ -66,7 +66,7 @@ buttons `GameButton`, numbers) -> `AuctionBot` decides an `Action` (tap / swipe 
 ## 3. Names and language
 
 
-Comments in code are in English, like the user-visible texts.
+All names, comments and texts in this repository are in English.
 
 ## 4. SAFETY INVARIANTS - never break these
 
@@ -118,7 +118,8 @@ change touches one of them, say so before doing anything.
   Without an SDK, Gradle includes only `:core` (see `settings.gradle.kts`).
 - **Fake-game tests on the PC:** `./gradlew -Pfakegame=1 :fakegame-core:test` (or `IH_FAKEGAME=1`). They run the real bot logic against the fake game
   built from `testimages/` (`BotAgainstFakeTest.kt`).
-- **Emulator test (needs an Android emulator; no workflow runs it in this repository):** `./gradlew -Pfakegame=1 :app:assembleOssDebug :fakegame-app:assembleDebug`, then `e2e/emulator-test.sh`
+- **Emulator test (needs an Android emulator and the test screenshots in `testimages/`, which are not in the public
+  repository; no workflow runs it):** `./gradlew -Pfakegame=1 :app:assembleOssDebug :fakegame-app:assembleDebug`, then `e2e/emulator-test.sh`
   (FLAVOR=oss) on a 1220x2712 emulator; `e2e/check.py` checks the logs. Fake-game log tags (`TAP`, `BID`, `FORBIDDEN`, ...) are machine-read - do not rename them.
   The emergency stop with both volume keys is tested with `sendevent` as root on the input device that has the keys (the
   emulator console's keys never arrive). If the keys still do not arrive, the test triggers the same emergency stop through
@@ -130,9 +131,9 @@ change touches one of them, say so before doing anything.
 
 A report is a ZIP (shared from *Settings -> Reports*) with folders like `Report-<date>`:
 - `info.txt` - version, reason, place, settings without secrets, estimated bids.
-- `logger.txt` - the log (see below). Start at the **end** and read upward to the first odd line.
-- `image_*.jpg` + `.json`/`expected-*` - the last screenshots and what the recognizer read (place `ortText`, rows, prices).
-- Flight recorder (if on): `flightRecorder.csv` (`time_ms,file,place,botAction,x,y,ref_x,ref_y,reason`) + image packages: every analysed
+- `log.txt` - the log (see below). Start at the **end** and read upward to the first odd line.
+- `image_*.jpg` + `.json`/`expected-*` - the last screenshots and what the recognizer read (place `placeText`, rows, prices).
+- Flight recorder (if on): `flightRecorder.csv` (`time_ms,file,place,action,x,y,ref_x,ref_y,reason`) + image packages: every analysed
   screenshot and the action taken. Coordinates are real pixels and reference pixels (2712 x 1220).
 File and JSON field names are fixed on purpose (tools read them); do not rename them.
 
@@ -173,7 +174,7 @@ Reloads (Nov 23): at most one list reload (refresh, filter Confirm, sort order; 
 Bid field (Nov 23, round 3): before "Bid" the bot reads the editable bid field digit by digit (`Recognizer.bidFieldPattern`, `Font.FIELD`; learned 0 1 4 5 8 9, others '?'; `Screen.bidField`/`bidFieldPattern`). Higher than Current Bid + 1, above `highestBid`, or a learned digit that does not fit → close with X, never +/− (`AuctionBot.bidFieldVerdict`); unreadable or only partly readable → bids as before (`bidFieldUnchecked`). Bid is never tapped under ANY band, not even at the learned position.
 Budget (Nov 23): per run, net SG spent = max(start − balance, own bookkeeping `BidManager.netSg`) in `AuctionBot.budgetSpent`; a steady balance above the start raises the start (`startRaise`), so top-ups or a misread start add no budget.
 Window messages (Nov 23): in the Bid/confirm window only "Bidding successful", "Bid Failure" and "-7" are known (`Message.knownInWindow`); any other band pauses like `gameBrake`, and Bid/Buyout/Confirm are never tapped under it (`foreignInWindow`).
-Message text (Nov 26, owner): the second text recognition reads the text in every message band (`Reread` step 0 → `Message.text`); `Message.kind` (`MessageKind.out`: key words, two at once = FOREIGN) decides over the band width, which only counts when no text was read (widths: success 1124–1365, "too frequently" 1375–1455).
+Message text (Nov 26, owner): the second text recognition reads the text in every message band (`Reread` step 0 → `Message.text`); `Message.kind` (`MessageKind.extract`: key words, two at once = FOREIGN) decides over the band width, which only counts when no text was read (widths: success 1124–1365, "too frequently" 1375–1455).
 Bid through a message (Nov 26, owner: "click by positions, only the Bid button"): `AuctionBot.bidThroughMessage` taps Bid at its learned position under any band except "too frequently" and "-7", only on a steady window, with the list price known, and when the yellow Buyout button is right below the learned position (`BUYOUT_BELOW_BID_PX`) or the lower edge of the Bid button is visible there; never Buyout or Confirm under a band. Without that anchor the bot waits as before.
 Covered rows (Nov 26): `REMEMBERED_MAX_MS` stays 5 s (20 s broke the long run "budget 600, top-up 5000"); waiting for a covered row not known from memory (`Pace.coveredWaitMs`, top to bottom) exists but is OFF – with it the long runs "budget" (seed 6) and "bid field raised" (seed 112) failed.
 My Biddings (Nov 26): every pass remembers the copies known as outbid when it begins (`Cleanup.outbidAtStart`); if they still show the clock at the end, My Biddings is refreshed once and gone through again (`refreshMyBids`). A regular check with room left (`Pace.myBidsCheckMs`, also brought forward by a hammer seen in this run) exists but is OFF: with it, the long runs "many messages", "overnight disturbances" and "bid field raised" hit safety stops.
@@ -185,7 +186,7 @@ two-line "Bid Failure") are tapped through as before. Pause/backoff: `AuctionBot
 `Pace.tooOften*`, unknown band over the list `Pace.foreignMessagePauseMs`), stop `StopReason.TOO_OFTEN` after `TOO_OFTEN_MAX_IN_ROW`.
 Idle refresh: `refreshWait` (`Pace.idle*`; fast while a fitting copy ends within `ENDING_SOON_SEC`). After a bid,
 our own row showing a price above max + 1 twice stops the bot (`StopReason.BID_TOO_HIGH`). Tests: `GameThrottleTest`,
-`picture/TooOftenImagesTest`, long-run scenarios "quiet market", "rate limit", "rate limit for good".
+`image/TooOftenImagesTest`, long-run scenarios "quiet market", "rate limit", "rate limit for good".
 App (Nov 22): the main screen (status line, START/STOP, rules with **Max buyout (SG)**, the **Buyout (beta)** checkbox,
 "When to stop", "Touching the screen", collapsed "Advanced settings") is `SettingsActivity.kt`; settings fields are in
 `BotSettings.kt` (`powerSaving`, `buyout` -> `AuctionBot(buyoutOn = ...)`, `SearchRule.buyoutMax`, JSON keys `buyout` and `buyoutMax`). The overnight

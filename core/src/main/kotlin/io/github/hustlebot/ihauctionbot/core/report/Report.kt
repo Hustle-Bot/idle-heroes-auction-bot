@@ -98,8 +98,8 @@ object ReportJson {
         fun n(x: Int?) = x?.toString() ?: "null"
         append("{")
         append("\"time\":").append(t(stamp.toString()))
-        append(",\"ort\":").append(t(s.place.name))
-        append(",\"ortText\":").append(t(s.place.text))
+        append(",\"place\":").append(t(s.place.name))
+        append(",\"placeText\":").append(t(s.place.text))
         append(",\"sg\":").append(n(s.sg))
         append(",\"ongoingBids\":").append(n(s.ongoingBids))
         append(",\"currentBidValue\":").append(n(s.currentBidValue))
@@ -113,7 +113,7 @@ object ReportJson {
         append(",\"message\":").append(
             s.notice?.let { m ->
                 "{\"width\":${m.widthPx},\"short\":${m.short}" +
-                    (m.text?.let { ",\"text\":${t(it)},\"art\":${m.kind?.let { a -> t(a.name) } ?: "null"}" } ?: "") + "}"
+                    (m.text?.let { ",\"text\":${t(it)},\"kind\":${m.kind?.let { a -> t(a.name) } ?: "null"}" } ?: "") + "}"
             } ?: "null",
         )
         append(",\"sorting\":").append(t(s.sorting.name))

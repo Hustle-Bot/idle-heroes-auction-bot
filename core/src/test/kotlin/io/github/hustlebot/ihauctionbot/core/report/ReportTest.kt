@@ -31,7 +31,7 @@ class ReportTest {
         assertTrue(ReportNames.belongsToReport("$b.json"))
         assertTrue(ReportNames.belongsToReport("info.txt"))
         assertTrue(ReportNames.belongsToReport("log.txt"))
-        for (foreign in listOf("secret.xml", "settings.xml", "log.alt.txt", "../info.txt", "image_03_175307_120.png", "image.jpg")) {
+        for (foreign in listOf("secret.xml", "settings.xml", "log.old.txt", "../info.txt", "image_03_175307_120.png", "image.jpg")) {
             assertFalse(ReportNames.belongsToReport(foreign), foreign)
         }
     }
@@ -45,7 +45,7 @@ class ReportTest {
         )
         val j = ReportJson.screen(s, LocalTime.of(17, 53, 7), "Bid for 54 SG \"fast\"\n")
         assertTrue(j.startsWith("{") && j.endsWith("}"))
-        assertTrue(j.contains("\"ort\":\"BID\""))
+        assertTrue(j.contains("\"place\":\"BID\""))
         assertTrue(j.contains("\"currentBidValue\":53"))
         assertTrue(j.contains("\"BID\":[1641,681]"))
         assertTrue(j.contains("\"message\":{\"width\":1100,\"short\":true}"))
@@ -64,7 +64,7 @@ class ReportTest {
     }
 
     @Test
-    fun `stuck - 45 seconds without on action on the same screen, at most every 10 minutes`() {
+    fun `stuck - 45 seconds without an action on the same screen, at most every 10 minutes`() {
         val h = Stall()
         h.start(0)
         assertFalse(h.inspect(1_000, Place.BID, false))
@@ -76,7 +76,7 @@ class ReportTest {
     }
 
     @Test
-    fun `stuck - on action, a different screen or waiting on purpose do not count`() {
+    fun `stuck - an action, a different screen or waiting on purpose do not count`() {
         val h = Stall()
         h.start(0)
         h.inspect(1_000, Place.MARKET, false)
@@ -101,7 +101,7 @@ class ReportTest {
     @Test
     fun `info - settings without secrets, only yes or no`() {
         fun info(extra: List<String>) = ReportText.info(
-            stamp = LocalDateTime.of(2026, 11, 9, 17, 53, 20), reason = "by hand", version = "1.8", device = "motorola edge 60 fusion",
+            stamp = LocalDateTime.of(2026, 11, 9, 17, 53, 20), reason = "by hand", version = "1.8", device = "test phone",
             android = "15", rules = listOf(SearchRule("B-", 10, 60, maxTimeLeftMin = 5)), goalCopies = 20, endAt = LocalTime.of(7, 0),
             sgBudget = 2000, screenKeepOn = true, screenDark = false, hasSecondaryPassword = true,
             state = "Running · 3 of 20 copies", extra = extra,

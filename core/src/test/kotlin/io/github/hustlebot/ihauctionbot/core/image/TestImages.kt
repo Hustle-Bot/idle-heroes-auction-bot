@@ -83,7 +83,7 @@ object Reading {
 
     val allEntries: List<Expected> = listOf(
         Expected(
-            "market-unsortiert", Place.MARKET, sg = 20704, learn = true,
+            "market-unsorted", Place.MARKET, sg = 20704, learn = true,
             rows = listOf(
                 z(314, 10, 65, "395921", 2184, 2320, 22, tier = 'C'),
                 z(495, 10, null, "395921", 2813, 3301, 36, tier = 'B'),
@@ -233,7 +233,7 @@ object Reading {
         ),
         // Nov 11: one outbid (57, X), three in front (clock).
         Expected(
-            "my-bids-50-gemischt", Place.MY_BIDS, sg = 3489, counter = 50, learn = true,
+            "my-bids-50-mixed", Place.MY_BIDS, sg = 3489, counter = 50, learn = true,
             rows = listOf(
                 z(443, 57, 89, "000308", 2200, 2918, 32, cross = true, tier = 'B'),
                 z(624, 58, 89, "022657", 4325, 2695, 26, Sign.CLOCK, tier = 'B'),
@@ -267,13 +267,13 @@ object Reading {
         Expected("filter-window", Place.FILTER, filterSelected = listOf("C-"), notice = null),
         Expected("sort-window", Place.SORT, notice = null),
         Expected("market-display", Place.MARKET_DISPLAY, notice = null),
-        Expected("empfohlen", Place.AUCTION_HOUSE_OTHER, notice = null),
-        Expected("helden-verkaufen", Place.AUCTION_HOUSE_OTHER, notice = null),
-        Expected("geschenke", Place.AUCTION_HOUSE_OTHER, notice = null),
+        Expected("recommended", Place.AUCTION_HOUSE_OTHER, notice = null),
+        Expected("heroes-sell", Place.AUCTION_HOUSE_OTHER, notice = null),
+        Expected("gifts", Place.AUCTION_HOUSE_OTHER, notice = null),
         Expected("loading", Place.AUCTION_HOUSE_OTHER, notice = null),
         // Nov 11: loading screen – everything darkened, a golden star spins in the middle. Just wait.
-        Expected("loading-stern", Place.LOADING, notice = null),
-        Expected("transaktionen", Place.UNKNOWN, notice = null),
+        Expected("loading-star", Place.LOADING, notice = null),
+        Expected("transactions", Place.UNKNOWN, notice = null),
         // Nov 9 (field test 1.8): market, but the expanded IH panel covers the left menu.
         // Must NOT count as "other auction house page" (otherwise the bot taps into the menu on the left).
         Expected("market-with-ih-field", Place.UNKNOWN, notice = null),
@@ -293,11 +293,11 @@ object Reading {
             ),
         ),
         // Nov 11: other windows in the game (also with a red X at the top right) – never take them for the auction house.
-        Expected("goal-belohnungen-1", Place.UNKNOWN, notice = null),
-        Expected("goal-belohnungen-2", Place.UNKNOWN, notice = null),
-        Expected("goal-belohnungen-3", Place.UNKNOWN, notice = null),
-        Expected("sternenjuwel-tausch", Place.UNKNOWN, notice = null),
-        Expected("rangliste", Place.UNKNOWN, notice = null),
+        Expected("goal-rewards-1", Place.UNKNOWN, notice = null),
+        Expected("goal-rewards-2", Place.UNKNOWN, notice = null),
+        Expected("goal-rewards-3", Place.UNKNOWN, notice = null),
+        Expected("starGem-exchange", Place.UNKNOWN, notice = null),
+        Expected("ranking", Place.UNKNOWN, notice = null),
     )
 }
 

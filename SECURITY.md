@@ -63,12 +63,12 @@ report it as dynamic code loading; it is Google's library, not code of this proj
 | Settings (rules, budget, end time) | app settings (included in Android backups) | until uninstall | uninstall |
 | Your OK (consent) and first-start flag (`consent.xml`) | app settings (**excluded** from backups, so a new phone asks again) | until uninstall | uninstall |
 | Secondary password (optional) | encrypted, own file `secret` (excluded from backups) | until you clear the field | clear the field, or uninstall |
-| Log (`logger.txt`, `logger.old.txt`, start time in `logger.start`) | app storage | no line older than 14 days (restarts every 7 days or at 2 MB) | **Delete reports, log and screenshots** |
+| Log (`log.txt`, `log.old.txt`, start time in `log.start`) | app storage | no line older than 14 days (restarts every 7 days or at 2 MB) | **Delete reports, log and screenshots** |
 | Reports (settings without password, log, a few game screenshots, phone model and Android version) | app storage (`noBackupFilesDir`) | saved **after every run**, last 5, max. 14 days | **Delete reports, log and screenshots** |
 | Flight recorder (optional, off by default: last ~3 min of game screenshots) | app cache | cleared after the end-of-run report, leftovers after a crash at the next start | same button |
 | Unsure screenshots of the game | app storage (`noBackupFilesDir/images`), max. 12 files / 40 MB | max. 14 days | same button |
 | Shared report ZIP | app cache (`cache/shared`) | deleted on the next app start | automatic |
-| Run flag (`session.xml`) | app settings (excluded from backups) | while a run is active | automatic |
+| Run flag (`run.xml`) | app settings (excluded from backups) | while a run is active | automatic |
 
 The log goes to Android's system log (logcat) only in debug builds, never in release APKs. The accessibility service
 declares `android:isAccessibilityTool="false"`: it is a game helper, not an accessibility tool for people with

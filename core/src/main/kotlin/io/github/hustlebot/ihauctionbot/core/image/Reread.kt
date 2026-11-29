@@ -129,13 +129,13 @@ object Reread {
 
         fun question(r: Rectangle): String? {
             if (ask >= MAX_QUERIES || clock() - start > MAX_TIME_MS) return null
-            val out = inOriginal(r, original)
-            if (out.widthPx <= 0 || out.heightPx <= 0) return null
-            val lookupKey = DigitReader.checksum(original, out, -7, 0)
+            val extract = inOriginal(r, original)
+            if (extract.widthPx <= 0 || extract.heightPx <= 0) return null
+            val lookupKey = DigitReader.checksum(original, extract, -7, 0)
             synchronized(interim) { interim[lookupKey] }?.let { return it.ifEmpty { null } }
             ask++
             val text = try {
-                second.readScreen(original, out)
+                second.readScreen(original, extract)
             } catch (e: Exception) {
                 null
             }

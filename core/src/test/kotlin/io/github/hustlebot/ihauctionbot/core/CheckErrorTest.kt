@@ -268,7 +268,7 @@ class CheckErrorTest {
     // ---------------- 7: smaller points ----------------
 
     @Test
-    fun `after pause and resume - no Bid on a window that what planned before the pause`() {
+    fun `after pause and resume - no Bid on a window that was planned before the pause`() {
         val game = GameFake(start)
         game.withConfirm = false
         game.row("C-", 15, 200, 1, 2, 3)

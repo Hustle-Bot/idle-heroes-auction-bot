@@ -133,10 +133,10 @@ jobs:
           KS_PASS: ${{ secrets.IH_KEYSTORE_PASSWORD }}
           # SHA-256 of the project's release certificate (also in SECURITY.md). Every release must carry it.
           # Set on 23.11.2026 when the release key was created (on the maintainer's PC, never in the repo).
-          ZERTIFIKAT: "d947bdb75105561b8af631ddd039a965ec63c9659e275d41528e3f157e67a440"
+          CERTIFICATE: "d947bdb75105561b8af631ddd039a965ec63c9659e275d41528e3f157e67a440"
         run: |
-          if [ -z "$ZERTIFIKAT" ]; then
-            echo "::error::The release certificate digest (ZERTIFIKAT) is not set in build.yml yet"
+          if [ -z "$CERTIFICATE" ]; then
+            echo "::error::The release certificate digest (CERTIFICATE) is not set in build.yml yet"
             exit 1
           fi
           if [ -z "$KEYSTORE_BASE64" ]; then
@@ -152,7 +152,7 @@ jobs:
           rm -f "$RUNNER_TEMP/release.p12"
           sha256sum IH-Auction-Bot.apk | tee IH-Auction-Bot.apk.sha256
           "$TOOLS/apksigner" verify --print-certs IH-Auction-Bot.apk | tee certificate.txt
-          if ! grep -q "certificate SHA-256 digest: $ZERTIFIKAT" certificate.txt; then
+          if ! grep -q "certificate SHA-256 digest: $CERTIFICATE" certificate.txt; then
             echo "::error::The APK is not signed with the project's release certificate"
             exit 1
           fi

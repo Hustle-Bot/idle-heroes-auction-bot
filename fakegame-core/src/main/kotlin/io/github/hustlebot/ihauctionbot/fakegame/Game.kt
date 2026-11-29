@@ -288,7 +288,7 @@ class Game(val builder: ImageBuilder, val config: GameSetting = GameSetting(), s
                 } else {
                     k.gone = true
                     dismissed++
-                    writeOut(current, "WEG ${k.id} ${k.price}")
+                    writeOut(current, "GONE ${k.id} ${k.price}")
                 }
                 return
             }
@@ -324,9 +324,9 @@ class Game(val builder: ImageBuilder, val config: GameSetting = GameSetting(), s
         return null
     }
 
-    private fun openArea(k: Copy, out: ViewKind, current: Long) {
+    private fun openArea(k: Copy, extract: ViewKind, current: Long) {
         dialog = k
-        dialogFrom = out
+        dialogFrom = extract
         minus7Until = 0
         shownView(ViewKind.BID, current)
         writeOut(current, "OPEN ${k.id} ${k.price}")
@@ -373,7 +373,7 @@ class Game(val builder: ImageBuilder, val config: GameSetting = GameSetting(), s
         k.state = Standing.LEADING
         k.gone = false
         if (wasNew) bids++ else rebids++
-        writeOut(current, (if (wasNew) "BID" else "NACHGEBOT") + " ${k.id} ${k.price} (${records(current)} entries)")
+        writeOut(current, (if (wasNew) "BID" else "REBID") + " ${k.id} ${k.price} (${records(current)} entries)")
         shownView(dialogFrom, current)
         if (dialogFrom == ViewKind.MARKET) messageUntil = current + 3000
         val allEntries = bids + rebids

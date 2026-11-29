@@ -119,7 +119,7 @@ class RecognizerTest {
         for (n in listOf("market-c-minus", "market-short-before-end", "market-after-bid", "list-end", "toast-lost")) {
             assertEquals(Sorting.RANK, Recognizer.recognize(TestImages.loadImage(n)).sorting, "$n: Awakened Tier")
         }
-        assertEquals(Sorting.PRICE, Recognizer.recognize(TestImages.loadImage("market-unsortiert")).sorting, "market-unsortiert: Price")
+        assertEquals(Sorting.PRICE, Recognizer.recognize(TestImages.loadImage("market-unsorted")).sorting, "market-unsorted: Price")
     }
 
     @Test
@@ -231,8 +231,8 @@ class RecognizerTest {
         for (n in withField) assertTrue(Recognizer.ihFieldInImage(TestImages.loadImage(n).toReference()), n)
         // Nov 11: the loading screen is so dark that it looks like the gray IH panel. So it is recognized
         // as "game loading" BEFORE that – the bot taps nothing there either.
-        assertEquals(Place.LOADING, Recognizer.recognize(TestImages.loadImage("loading-stern")).place)
-        for (e in Reading.allEntries.filter { it.name !in withField && it.name != "loading-stern" }) {
+        assertEquals(Place.LOADING, Recognizer.recognize(TestImages.loadImage("loading-star")).place)
+        for (e in Reading.allEntries.filter { it.name !in withField && it.name != "loading-star" }) {
             assertTrue(!Recognizer.ihFieldInImage(TestImages.loadImage(e.name).toReference()), e.name)
         }
     }
@@ -281,7 +281,7 @@ class RecognizerTest {
             assertTrue(k.x in 2285..2305, "x ${k.x}")
             assertTrue(k.y - z.topY in 8..28, "y ${k.y} at top edge ${z.topY}")
         }
-        assertTrue(Recognizer.recognize(TestImages.loadImage("my-bids-50-gemischt")).rows.drop(1).all { it.crossPoint == null })
+        assertTrue(Recognizer.recognize(TestImages.loadImage("my-bids-50-mixed")).rows.drop(1).all { it.crossPoint == null })
         val half = Image(b.widthPx / 2, b.heightPx / 2, IntArray(b.widthPx / 2 * (b.heightPx / 2)) { i ->
             b.argb((i % (b.widthPx / 2)) * 2, (i / (b.widthPx / 2)) * 2)
         })
@@ -308,6 +308,6 @@ class RecognizerTest {
         val r = Recognizer.priceField(676)
         assertEquals(listOf(r.x0, r.y0, r.x1, r.y1), listOf(u.x0, u.y0, u.x1, u.y1))
         // No buyout ("--") is not an unreadable number.
-        assertTrue(Recognizer.recognize(TestImages.loadImage("market-unsortiert")).unreadable.none { it.fieldRect == "buyout" })
+        assertTrue(Recognizer.recognize(TestImages.loadImage("market-unsorted")).unreadable.none { it.fieldRect == "buyout" })
     }
 }

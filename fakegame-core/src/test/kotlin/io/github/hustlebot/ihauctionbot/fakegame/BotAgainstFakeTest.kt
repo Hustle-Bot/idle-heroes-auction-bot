@@ -96,7 +96,7 @@ class BotAgainstFakeTest {
         delay: Delay? = null,
     ): Run {
         val t0 = start.toEpochMilli()
-        val game = Game(ImageBuilder(PcImages.atlas), config, t0, foreign = PcImages.loadImage("transaktionen"))
+        val game = Game(ImageBuilder(PcImages.atlas), config, t0, foreign = PcImages.loadImage("transactions"))
         val log = ArrayList<String>()
         lateinit var l: Run
         // Nov 11 (emulator run 9): there the screenshot often still showed the image from 1–2 s before (the window was
@@ -221,7 +221,7 @@ class BotAgainstFakeTest {
      * window was already closed: at the top into the purchase bar. Even with lagging screenshots there must never be a forbidden tap.
      */
     @Test
-    fun `screenshots lag 1,5 s behind - quietFor never a forbidden tap`() {
+    fun `screenshots lag 1,5 s behind - still never a forbidden tap`() {
         for (old in listOf(800L, 1500L, 2200L)) {
             val l = session(
                 GameSetting(limit = 12, startEntries = 9, outbidEveryMs = 30_000, loadingEveryNthBid = 5, confirmEveryNth = 4, password = "1234"),

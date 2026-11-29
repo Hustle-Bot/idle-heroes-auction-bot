@@ -1136,7 +1136,7 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
         }
     }
 
-    private fun openArea(a: Auction, out: Place) {
+    private fun openArea(a: Auction, extract: Place) {
         openingsWithoutBid.getOrPut(a.id) { ArrayList() } += current
         val fromPos = current
         val oldImage = latest
@@ -1144,7 +1144,7 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
             place = Place.BID
             dialog = a
             dialogSince = current
-            bidOff = out
+            bidOff = extract
             windowToastUntil = null
             // Nov 23: now and then the bid field is higher than Current Bid + 1 ("+" tapped, a quirk of the game).
             dialogFieldPlus = if (sz.fieldHigher > 0 && fieldRnd.nextDouble() < sz.fieldHigher) fieldRnd.nextInt(1, 4) else 0

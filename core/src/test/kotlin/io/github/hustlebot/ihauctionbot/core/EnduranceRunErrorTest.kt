@@ -204,7 +204,7 @@ class EnduranceRunErrorTest {
     }
 
     @Test
-    fun `My Biddings - on auction above the row is about to end - wait first, then tap`() {
+    fun `My Biddings - an auction above the row is about to end - wait first, then tap`() {
         fun row(i: Int, id: Int, rest: Int, x: Boolean) = Row(
             MY_FIRST_TOP + i * 181, 15, null, rest, true, listOf(id, id, id), if (x) Sign.NONE else Sign.CLOCK, x, 'C',
             Spot(1356, MY_FIRST_TOP + i * 181 + 60), crossPoint = if (x) Spot(2293, MY_FIRST_TOP + i * 181 + 14) else null,

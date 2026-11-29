@@ -162,7 +162,7 @@ class DigitLearningTest {
      * be unreadable (then the bot asks again), but NEVER wrong.
      */
     @Test
-    fun `cross-check - numbers of on error report that what not learned are never misread`() {
+    fun `cross-check - numbers of an error report that was not learned are never misread`() {
         val reports = LearnDigits.allEntries.map { it.report }.distinct()
         val rows = ArrayList<String>()
         val wrong = ArrayList<String>()

@@ -22,13 +22,13 @@ class Image(val widthPx: Int, val heightPx: Int, val pixel: IntArray) {
         return ColorRgb(p shr 16 and 0xFF, p shr 8 and 0xFF, p and 0xFF)
     }
 
-    /** Nov 11 (speed): red, green, blue as one number (0xRRGGBB, outside: 0 like black) – without a Color object. */
+    /** Nov 11 (speed): red, green, blue as one number (0xRRGGBB, outside: 0 like black) – without a ColorRgb object. */
     fun rgb(x: Int, y: Int): Int {
         if (x !in 0 until widthPx || y !in 0 until heightPx) return 0
         return pixel[y * widthPx + x] and 0xFFFFFF
     }
 
-    /** Nov 11 (speed): brightness like [ColorRgb.bright], without creating a Color object (outside: 0 like black). */
+    /** Nov 11 (speed): brightness like [ColorRgb.bright], without creating a ColorRgb object (outside: 0 like black). */
     fun bright(x: Int, y: Int): Int {
         if (x !in 0 until widthPx || y !in 0 until heightPx) return 0
         val p = pixel[y * widthPx + x]

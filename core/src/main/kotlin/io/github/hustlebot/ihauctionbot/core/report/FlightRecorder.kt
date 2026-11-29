@@ -105,7 +105,7 @@ object FlightRecorderRules {
         return period.map { if (it.file != null && it.timeMs !in withImage) it.copy(file = null, bytes = 0) else it }
     }
 
-    const val CSV_HEADER = "time_ms,file,ort,action,x,y,ref_x,ref_y,reason"
+    const val CSV_HEADER = "time_ms,file,place,action,x,y,ref_x,ref_y,reason"
 
     /** flightRecorder.csv (old → new). Fields with a comma/quote are put in "…", line breaks removed. */
     fun csv(records: List<FlightEntry>): String = buildString {

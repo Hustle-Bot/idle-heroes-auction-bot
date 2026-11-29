@@ -432,15 +432,15 @@ class GameThrottleTest {
 
     @Test
     fun `message text decides, not the width - key words, two at once or a few letters`() {
-        assertEquals(MessageKind.SUCCESS, MessageKind.out("Bidding successful. Check it in My Biddings."))
-        assertEquals(MessageKind.SUCCESS, MessageKind.out("Bidding  successful.\nCheck it in My Biddings"))
-        assertEquals(MessageKind.FAILURE, MessageKind.out("Bid Failure: You have lost the bid for an awakened Vesa at tier C-!"))
-        assertEquals(MessageKind.TOO_OFTEN, MessageKind.out("Operated too frequently. Please retry in 2 second(s)."))
-        assertEquals(MessageKind.LIMIT, MessageKind.out("Server status code:-7"))
-        assertEquals(MessageKind.FOREIGN, MessageKind.out("Lost connection, please try again"))
-        assertEquals(MessageKind.FOREIGN, MessageKind.out("Bidding successful – operated too frequently"), "two at once: never guess")
-        assertEquals(null, MessageKind.out("1?:"), "a few characters are no text")
-        assertEquals(null, MessageKind.out(null))
+        assertEquals(MessageKind.SUCCESS, MessageKind.extract("Bidding successful. Check it in My Biddings."))
+        assertEquals(MessageKind.SUCCESS, MessageKind.extract("Bidding  successful.\nCheck it in My Biddings"))
+        assertEquals(MessageKind.FAILURE, MessageKind.extract("Bid Failure: You have lost the bid for an awakened Vesa at tier C-!"))
+        assertEquals(MessageKind.TOO_OFTEN, MessageKind.extract("Operated too frequently. Please retry in 2 second(s)."))
+        assertEquals(MessageKind.LIMIT, MessageKind.extract("Server status code:-7"))
+        assertEquals(MessageKind.FOREIGN, MessageKind.extract("Lost connection, please try again"))
+        assertEquals(MessageKind.FOREIGN, MessageKind.extract("Bidding successful – operated too frequently"), "two at once: never guess")
+        assertEquals(null, MessageKind.extract("1?:"), "a few characters are no text")
+        assertEquals(null, MessageKind.extract(null))
         // The text wins over the width (1332 px read as "successful" by text; 1224 px with a foreign text is unknown).
         assertTrue(Message(1415, text = "Bidding successful. Check it in My Biddings.").let { it.likeSuccess && !it.likeTooOften && it.known })
         assertTrue(Message(1224, text = "Operated too frequently. Please retry in 5 second(s).").let { it.likeTooOften && !it.likeSuccess })
@@ -490,7 +490,7 @@ class GameThrottleTest {
     }
 
     @Test
-    fun `a copy that fits ends within a minute - refresh every 5 s, not faster, and on outbid visible row is bid again at once`() {
+    fun `a copy that fits ends within a minute - refresh every 5 s, not faster, and an outbid visible row is bid again at once`() {
         val game = GameFake(start)
         // Our bid is in front on a copy that ends in 50 s – the bot must see at once if it is outbid.
         val myBidsImage = game.myBid("C-", 15, 50, 1, 1, 1)

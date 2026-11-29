@@ -230,7 +230,7 @@ object Consent {
         val old = ctx.getSharedPreferences(OLD_FILE, Context.MODE_PRIVATE)
         val version = old.getInt(KEY, 0)
         val folder = ctx.applicationContext.filesDir
-        val usedHere = File(folder, "log.txt").exists() || File(folder, "log.alt.txt").exists()
+        val usedHere = File(folder, "log.txt").exists() || File(folder, "log.old.txt").exists()
         val e = newOne.edit().putBoolean(MOVED, true)
         if (version > 0 && usedHere && newOne.getInt(KEY, 0) < version) e.putInt(KEY, version)
         e.commit()

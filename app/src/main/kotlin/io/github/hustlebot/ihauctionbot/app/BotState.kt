@@ -100,12 +100,12 @@ object BotState {
     // ---------------- Log file: at most 14 days (review round 3, Nov 23) ----------------
     //
     // The lines only carry the time of day. So log.txt is started anew every [LOG_PART_MS] (7 days, or at
-    // [LOG_MAX_BYTES]); when it was started is in [LOG_START]. The old part becomes log.alt.txt and is
+    // [LOG_MAX_BYTES]); when it was started is in [LOG_START]. The old part becomes log.old.txt and is
     // deleted [LOG_PART_MS] after its last line. So no line in the log is older than 14 days. A log of an older
     // version (no start time known) is deleted once – the reports keep their own copy of the log.
 
     private const val LOG = "log.txt"
-    private const val LOG_OLD = "log.alt.txt"
+    private const val LOG_OLD = "log.old.txt"
     private const val LOG_START = "log.start"
     private const val LOG_PART_MS = 7L * 24 * 60 * 60 * 1000
     private const val LOG_MAX_BYTES = 2_000_000L

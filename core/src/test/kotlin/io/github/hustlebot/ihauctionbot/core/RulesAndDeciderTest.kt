@@ -21,7 +21,7 @@ class RulesAndDeciderTest {
     ) = Offer("a1", typeName, quantity, price, ownBid = isOwn, outbid = outbid, nextPrice = nextOne, bidButton = button)
 
     @Test
-    fun `rule only fits on enabled rule with the same copy`() {
+    fun `rule only fits an enabled rule with the same copy`() {
         assertTrue(cMinus.fitsType("C-"))
         assertTrue(cMinus.fitsType(" c- "))
         assertFalse(cMinus.fitsType("C"))
@@ -88,7 +88,7 @@ class RulesAndDeciderTest {
     }
 
     @Test
-    fun `outbid and the new price quietFor fits - bid again for price plus 1`() {
+    fun `outbid and the new price still fits - bid again for price plus 1`() {
         val e = Decider.decide(offer(17, isOwn = true, outbid = true), listOf(cMinus), true)
         assertInstanceOf(Decision.Rebid::class.java, e)
         assertEquals(18, (e as Decision.Rebid).price)
@@ -136,7 +136,7 @@ class RulesAndDeciderTest {
     }
 
     @Test
-    fun `auction quietFor runs for a long time - do not bid`() {
+    fun `auction still runs for a long time - do not bid`() {
         val e = Decider.decide(withTime(17, 95 * 60), listOf(short.copy(minPrice = 10)), canBid = true)
         assertInstanceOf(Decision.Skip::class.java, e)
         assertTrue((e as Decision.Skip).reason.contains("1 h 35 min"))

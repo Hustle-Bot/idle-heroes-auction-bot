@@ -155,15 +155,15 @@ object ReportSender {
             if (!newOne) continue
             try {
                 val crop = Bitmap.createBitmap(seen.pixel, y0 * seen.widthPx + x0, seen.widthPx, b, h, Bitmap.Config.ARGB_8888)
-                val out = ByteArrayOutputStream()
-                crop.compress(Bitmap.CompressFormat.PNG, 100, out)
+                val extract = ByteArrayOutputStream()
+                crop.compress(Bitmap.CompressFormat.PNG, 100, extract)
                 crop.recycle()
                 val expected = when (u.fieldRect) {
                     "currentBidValue" -> expectedBid?.minus(1)
                     "confirm" -> expectedBid
                     else -> null
                 }
-                learnBuffer.addition(LearnImage(ReportNames.learnImage(LocalTime.now(), u.fieldRect, u.context, expected?.toString()), out.toByteArray()))
+                learnBuffer.addition(LearnImage(ReportNames.learnImage(LocalTime.now(), u.fieldRect, u.context, expected?.toString()), extract.toByteArray()))
                 n++
             } catch (e: Exception) {
                 // A missing learning image is no problem.
@@ -217,9 +217,9 @@ object ReportSender {
         val json = ReportJson.screen(screenNow, stamp, botDeed)
         shrinker.execute {
             try {
-                val out = ByteArrayOutputStream()
-                small.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-                val jpeg = out.toByteArray()
+                val extract = ByteArrayOutputStream()
+                small.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, extract)
+                val jpeg = extract.toByteArray()
                 buffer.addition(RememberedImage(stamp, jpeg, json))
                 if (flight) flightImage(timeMs, jpeg, json, screenNow, result)
             } catch (e: Exception) {

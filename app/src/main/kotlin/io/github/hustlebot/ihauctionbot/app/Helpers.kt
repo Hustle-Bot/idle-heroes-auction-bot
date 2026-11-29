@@ -199,18 +199,18 @@ object ImageStore {
         mostRecent = current
         val app = ctx.applicationContext
         worker.execute {
-            var out: Bitmap? = null
+            var extract: Bitmap? = null
             try {
-                out = Blackout.bitmap(picture, black) ?: return@execute
+                extract = Blackout.bitmap(picture, black) ?: return@execute
                 val dir = folder(app).apply { mkdirs() }
                 val name = ReportNames.savedImage(prefix, LocalDateTime.now())
-                File(dir, name).outputStream().buffered().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                File(dir, name).outputStream().buffered().use { extract.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 limit(dir)
                 BotState.log("Screenshot saved in the app: $name ($reason) – it goes into the next report")
             } catch (e: Exception) {
                 BotState.log("Saving the screenshot failed: ${e.message}")
             } finally {
-                if (out != null && out !== picture) out.recycle()
+                if (extract != null && extract !== picture) extract.recycle()
             }
         }
     }

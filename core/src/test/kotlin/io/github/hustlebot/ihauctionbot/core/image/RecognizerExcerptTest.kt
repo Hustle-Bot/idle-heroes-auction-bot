@@ -18,15 +18,15 @@ class RecognizerExcerptTest {
         val list = System.getenv("EXCERPT_LIST")
         val goal = System.getenv("EXCERPT_GOAL")
         assumeTrue(list != null && goal != null, "Only with EXCERPT_LIST and EXCERPT_GOAL")
-        val out = StringBuilder()
+        val extract = StringBuilder()
         for (path in File(list!!).readLines().filter { it.isNotBlank() }) {
             val img = ImageIO.read(File(path)) ?: error("Image $path not readable")
             val px = img.getRGB(0, 0, img.width, img.height, null, 0, img.width)
             DigitReader.clearCache()
             val s = Recognizer.recognize(Image(img.width, img.height, px))
-            out.append("{\"image\":\"").append(path).append("\",").append(json(s)).append("}\n")
+            extract.append("{\"image\":\"").append(path).append("\",").append(json(s)).append("}\n")
         }
-        File(goal!!).writeText(out.toString())
+        File(goal!!).writeText(extract.toString())
     }
 
     companion object {
@@ -41,7 +41,7 @@ class RecognizerExcerptTest {
             val unreadable = s.unreadable.joinToString(",") { "\"${it.fieldRect}@${it.context}\"" }
             val buttons = s.buttons.entries.joinToString(",") { "\"${it.key}\":[${it.value.x},${it.value.y}]" }
             val filter = s.filterFields.filter { it.selected }.joinToString(",") { "\"${it.tier}\"" }
-            return "\"ort\":\"${s.place}\",\"sg\":${n(s.sg)},\"ongoingBids\":${n(s.ongoingBids)},\"noBids\":${s.noBids}," +
+            return "\"place\":\"${s.place}\",\"sg\":${n(s.sg)},\"ongoingBids\":${n(s.ongoingBids)},\"noBids\":${s.noBids}," +
                 "\"currentBidValue\":${n(s.currentBidValue)},\"confirmPrice\":${n(s.confirmPrice)}," +
                 "\"message\":${s.notice?.let { "{\"width\":${it.widthPx},\"short\":${it.short}}" } ?: "null"}," +
                 "\"sorting\":\"${s.sorting}\",\"filterMinDigitCount\":${n(s.filterMinDigitCount)},\"filterMaxDigitCount\":${n(s.filterMaxDigitCount)}," +

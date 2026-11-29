@@ -304,7 +304,7 @@ object Recognizer {
     /**
      * Nov 11: loading screen. The whole screen is strongly darkened (90 % of the grid points darker than
      * [LOADING_BRIGHT_MAX]), and a golden star in a ring glows in the middle (at least [LOADING_GOLD_MIN] golden
-     * pixels). Measured on the screenshot testimages/loading-stern.jpg: brightness 46, ~7000 golden pixels; all other
+     * pixels). Measured on the screenshot testimages/loading-star.jpg: brightness 46, ~7000 golden pixels; all other
      * screenshots: brightness from 122.
      */
     internal fun isLoading(b: Image): Boolean {
@@ -700,7 +700,7 @@ object Recognizer {
         val cy = t + 76
         var n = 0
         var ring = 0
-        // Nov 11 (speed): read pixels directly instead of creating a Color object for each (same result).
+        // Nov 11 (speed): read pixels directly instead of creating a ColorRgb object for each (same result).
         for (y in cy - 45..cy + 45) for (x in cx - 45..cx + 45) {
             val p = b.rgb(x, y)
             val r = p shr 16 and 0xFF

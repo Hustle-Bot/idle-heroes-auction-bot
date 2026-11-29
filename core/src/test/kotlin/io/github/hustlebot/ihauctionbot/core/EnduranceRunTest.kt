@@ -601,7 +601,7 @@ class EnduranceRunTest {
     // ---------------- Nov 22: the game's rate limit and the refresh rate (review before publishing) ----------------
 
     @Test
-    fun `quiet market - few copies, the bot refreshes far less often and quietFor bids on them`() {
+    fun `quiet market - few copies, the bot refreshes far less often and still bids on them`() {
         val runs = inspect(
             Scenario("quiet market", listOf(b, c), hours = 8.0, startSg = 80_000, arrival = mapOf("C-" to 0.3, "B-" to 0.15)),
             91, 92,

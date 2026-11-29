@@ -177,10 +177,10 @@ class ReportImagesTest {
         println("TEMPO: ${images.size} list images, median %.2f ms per image (min %.2f)".format(measurements[12], measurements[0]))
     }
 
-    /** With GENAUIGKEIT=1: how large are dropped pieces next to the digits on real images? (for LEFTOVERS_SHARE) */
+    /** With ACCURACY=1: how large are dropped pieces next to the digits on real images? (for LEFTOVERS_SHARE) */
     @Test
     fun `measure leftovers next to the digits`() {
-        assumeTrue(System.getenv("GENAUIGKEIT") == "1", "Only with GENAUIGKEIT=1")
+        assumeTrue(System.getenv("ACCURACY") == "1", "Only with ACCURACY=1")
         val stats = ArrayList<Pair<Float, String>>()
         fun measure(b: Image, r: Rectangle, s: Font, minH: Int, shouldBe: String, where: String) {
             val z = DigitReader.decompose(b, r, s, minH)
@@ -209,32 +209,32 @@ class ReportImagesTest {
         half.sortedByDescending { it.first }.take(6).forEach { println("%.3f %s".format(it.first, it.second)) }
     }
 
-    /** With GENAUIGKEIT=1: table correct / not readable / wrong per field and image source. */
+    /** With ACCURACY=1: table correct / not readable / wrong per field and image source. */
     @Test
     fun `accuracy per field`() {
-        assumeTrue(System.getenv("GENAUIGKEIT") == "1", "Only with GENAUIGKEIT=1")
+        assumeTrue(System.getenv("ACCURACY") == "1", "Only with ACCURACY=1")
         val sources = listOf(
             "test images full, used for learning" to Reading.allEntries.filter { it.learn },
             "test images full, NOT learned" to Reading.allEntries.filter { !it.learn },
             "report images half resolution" to ReportReading.allEntries,
         )
-        val out = StringBuilder()
+        val extract = StringBuilder()
         for ((title, list) in sources) {
             val z = Counting()
             for (e in list) {
                 DigitReader.clearCache()
                 inspect(e, Recognizer.recognize(TestImages.loadImage(e.name)), z)
             }
-            out.append(table(title, z))
-            z.errors.forEach { out.append("  ").append(it).append('\n') }
+            extract.append(table(title, z))
+            z.errors.forEach { extract.append("  ").append(it).append('\n') }
         }
         val z = Counting()
         for (p in LearnDigits.allEntries) {
             DigitReader.clearCache()
             z.number("crop ${p.kind}", p.figure, LearnDigits.readScreen(p), p.file)
         }
-        out.append(table("learning digit crops full (error reports)", z))
-        z.wrongOnes.forEach { out.append("  ").append(it).append('\n') }
-        println(out)
+        extract.append(table("learning digit crops full (error reports)", z))
+        z.wrongOnes.forEach { extract.append("  ").append(it).append('\n') }
+        println(extract)
     }
 }

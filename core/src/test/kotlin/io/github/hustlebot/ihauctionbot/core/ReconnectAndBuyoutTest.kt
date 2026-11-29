@@ -109,7 +109,7 @@ class ReconnectAndBuyoutTest {
     }
 
     @Test
-    fun `lost connection - after Confirm on unknown screen, taps nothing and stops after 3 minutes`() {
+    fun `lost connection - after Confirm an unknown screen, taps nothing and stops after 3 minutes`() {
         val game = market()
         game.afterConfirm = Place.UNKNOWN
         val bot = AuctionBot(listOf(cMinus), StopCondition(), game)
@@ -333,7 +333,7 @@ class ReconnectAndBuyoutTest {
     }
 
     @Test
-    fun `wider filter for buyout - on unreadable row price never counts as fitting (no bid above the max price)`() {
+    fun `wider filter for buyout - an unreadable row price never counts as fitting (no bid above the max price)`() {
         // Buyout maximum 30 > max price 20: the list also shows copies up to 30 – a row without a readable price is skipped.
         run {
             val game = GameFake(start)

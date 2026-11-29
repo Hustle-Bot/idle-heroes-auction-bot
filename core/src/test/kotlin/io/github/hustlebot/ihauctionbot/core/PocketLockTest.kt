@@ -34,7 +34,7 @@ class PocketLockTest {
     }
 
     @Test
-    fun `released after the time is up without a check in between - quietFor counts as held for 3 s`() {
+    fun `released after the time is up without a check in between - still counts as held for 3 s`() {
         val s = blocked()
         s.buttonPressed(0)
         s.buttonReleased(3_500)

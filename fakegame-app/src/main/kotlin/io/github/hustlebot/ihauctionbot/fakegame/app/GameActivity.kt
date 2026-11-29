@@ -57,7 +57,7 @@ class AssetImages(private val assets: AssetManager) : Images {
  * is really tested). Everything that happens is written to files/fakegame.log (adb: run-as … cat files/fakegame.log).
  *
  * Start (adb): am start -n io.github.hustlebot.ihauctionbot.fakegame/io.github.hustlebot.ihauctionbot.fakegame.app.GameActivity
- *   --ei limit 12 --ei start 9 --ez kreuzfremd false
+ *   --ei limit 12 --ei start 9 --ez crossForeign false
  */
 class GameActivity : Activity() {
 
@@ -83,7 +83,7 @@ class GameActivity : Activity() {
             game?.let { s ->
                 val t = System.currentTimeMillis()
                 runCatching {
-                    File(filesDir, "stand.txt").writeText(
+                    File(filesDir, "state.txt").writeText(
                         "bids=${s.bids}\nnachgebote=${s.rebids}\nweggedrueckt=${s.dismissed}\nlimit7=${s.limitMessages}\n" +
                             "forbidden=${s.forbidden}\ngewonnen=${s.won}\neintraege=${s.records(t)}\nansicht=${s.shownView}\n",
                     )
@@ -106,7 +106,7 @@ class GameActivity : Activity() {
             startEntries = intent.getIntExtra("start", 0),
             outbidEveryMs = intent.getLongExtra("outbid", 25_000L),
             loadingEveryNthBid = intent.getIntExtra("loading", 5),
-            crossOpensWindow = intent.getBooleanExtra("kreuzfremd", false),
+            crossOpensWindow = intent.getBooleanExtra("crossForeign", false),
             password = intent.getStringExtra("password"),
             confirmEveryNth = intent.getIntExtra("confirm", 0),
         )
@@ -153,7 +153,7 @@ class GameActivity : Activity() {
             try {
                 val images = AssetImages(assets)
                 val atlas = Atlas(images)
-                val foreign = images.loadImage("transaktionen")
+                val foreign = images.loadImage("transactions")
                 main.post {
                     val s = Game(ImageBuilder(atlas), config, System.currentTimeMillis(), foreign)
                     s.logger = { writeOut(it) }

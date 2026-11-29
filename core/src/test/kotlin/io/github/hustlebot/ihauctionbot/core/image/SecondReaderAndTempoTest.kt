@@ -224,7 +224,7 @@ class SecondReaderAndTempoTest {
     }
 
     @Test
-    fun `real images - loading screen asks nothing, and without on answer everything stays as without a second reader`() {
+    fun `real images - loading screen asks nothing, and without an answer everything stays as without a second reader`() {
         // Loading screen (dark, nothing known): nothing to read again.
         val counter = FakeGame { null }
         val dark = Image(Image.REF_WIDTH, Image.REF_HEIGHT, IntArray(Image.REF_WIDTH * Image.REF_HEIGHT) { 0xFF101018.toInt() })

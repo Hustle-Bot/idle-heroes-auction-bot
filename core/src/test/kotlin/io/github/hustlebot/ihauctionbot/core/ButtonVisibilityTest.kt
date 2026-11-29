@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
 class ButtonVisibilityTest {
 
     private val own = "io.github.hustlebot.ihauctionbot"
-    private val game = "com.beispiel.idleheroes" // the app learns the real package by itself
+    private val game = "com.example.idleheroes" // the app learns the real package by itself
     private val claude = "com.anthropic.claude"
     private val homeScreen = "com.motorola.launcher3"
 
@@ -112,7 +112,7 @@ class ButtonVisibilityTest {
     }
 
     @Test
-    fun `setting off - visible everywhere, hiding quietFor works`() {
+    fun `setting off - visible everywhere, hiding still works`() {
         val s = ButtonVisibility(own, gamePackage = game, onlyInGame = false)
         s.foregroundSeen(claude)
         assertTrue(s.visible(active = false))
@@ -214,7 +214,7 @@ class ButtonVisibilityTest {
     }
 
     @Test
-    fun `allow-list - hidden button comes back when on allowed game comes to the front`() {
+    fun `allow-list - hidden button comes back when an allowed game comes to the front`() {
         val s = ButtonVisibility(own, allowedGames = setOf(game))
         s.foregroundSeen(claude)
         s.hide(active = false)

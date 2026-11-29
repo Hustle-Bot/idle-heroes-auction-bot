@@ -66,7 +66,7 @@ class RealImagesBotTest {
 
     @Test
     fun `list sorted by price - switch to Awakened Tier`() {
-        val images = ArrayDeque(listOf("market-unsortiert", "sort-window", "sort-window"))
+        val images = ArrayDeque(listOf("market-unsorted", "sort-window", "sort-window"))
         val bot = AuctionBot(listOf(rule), StopCondition(), { Recognizer.recognize(TestImages.loadImage(images.removeFirst())) })
         // First it wants to set the filter; here only check the sort order: sort window → "Awakened Tier ↑".
         bot.step(current)
@@ -91,7 +91,7 @@ class RealImagesBotTest {
      * the prices again – the taps landed in the market and in the Bid window. Now: wait, tap nothing.
      */
     @Test
-    fun `after Confirm the screenshot quietFor shows the filter window - tap nothing, wait`() {
+    fun `after Confirm the screenshot still shows the filter window - tap nothing, wait`() {
         val images = ArrayDeque(
             listOf("market-short-before-end", "filter-window", "filter-window", "filter-window", "filter-window", "market-short-before-end"),
         )
@@ -128,7 +128,7 @@ class RealImagesBotTest {
 
     @Test
     fun `other auction house page - back to the Auction Market`() {
-        val bot = AuctionBot(listOf(rule), StopCondition(), { Recognizer.recognize(TestImages.loadImage("empfohlen")) })
+        val bot = AuctionBot(listOf(rule), StopCondition(), { Recognizer.recognize(TestImages.loadImage("recommended")) })
         assertEquals(Spot(321, 342), tapped(bot.step(current)))
     }
 
@@ -237,7 +237,7 @@ class RealImagesBotTest {
 
     @Test
     fun `My Biddings real - 57 with X fits - tap the row and bid again for 58`() {
-        val a = firstActionInList(cleanupBot("my-bids-50-gemischt", bMinus59))
+        val a = firstActionInList(cleanupBot("my-bids-50-mixed", bMinus59))
         assertEquals(Spot(1356, 503), (a as Action.Tap).point, a.reason)
         assertTrue(a.reason.startsWith("re-bid in My Biddings: B- for 58 SG"), a.reason)
     }
@@ -253,7 +253,7 @@ class RealImagesBotTest {
 
     @Test
     fun `My Biddings real - with a remaining time limit of 5 min the 57 (3 min left) fits too`() {
-        val a = firstActionInList(cleanupBot("my-bids-50-gemischt", bMinus59.copy(maxTimeLeftMin = 5)))
+        val a = firstActionInList(cleanupBot("my-bids-50-mixed", bMinus59.copy(maxTimeLeftMin = 5)))
         assertEquals(Spot(1356, 503), (a as Action.Tap).point, a.reason)
     }
 
@@ -274,7 +274,7 @@ class RealImagesBotTest {
 
     @Test
     fun `loading screen real - just wait, tap nothing`() {
-        val bot = AuctionBot(listOf(rule), StopCondition(), { Recognizer.recognize(TestImages.loadImage("loading-stern")) })
+        val bot = AuctionBot(listOf(rule), StopCondition(), { Recognizer.recognize(TestImages.loadImage("loading-star")) })
         var t = current
         repeat(10) {
             val e = bot.step(t)

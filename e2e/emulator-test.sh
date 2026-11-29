@@ -22,7 +22,7 @@ FLAVOR_WISH="${FLAVOR:-}"
 FLAVOR=oss
 BOT=io.github.hustlebot.ihauctionbot
 APK="app/build/outputs/apk/$FLAVOR/debug/app-$FLAVOR-debug.apk"
-STEUER="$BOT/io.github.hustlebot.ihauctionbot.app.TestControl"
+CONTROL="$BOT/io.github.hustlebot.ihauctionbot.app.TestControl"
 ATT=io.github.hustlebot.ihauctionbot.fakegame
 ATT_ACT="$ATT/io.github.hustlebot.ihauctionbot.fakegame.app.GameActivity"
 RUN_MIN="${RUN_MIN:-4}"
@@ -30,12 +30,12 @@ RUN_MIN="${RUN_MIN:-4}"
 now_ms() { adb shell date +%s%3N | tr -d '\r'; }
 image() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 note() { echo "$(now_ms) $*" | tee -a "$OUT/flow.txt"; }
-steuer() { adb shell am broadcast -n "$STEUER" -a "$BOT.$1" "${@:2}" | grep -v '^Broadcasting' | tee -a "$OUT/flow.txt"; }
+control() { adb shell am broadcast -n "$CONTROL" -a "$BOT.$1" "${@:2}" | grep -v '^Broadcasting' | tee -a "$OUT/flow.txt"; }
 # Small preview image as text in the GitHub log (the screenshots in the artifact cannot be fetched from the cloud).
-vorschau() { adb exec-out screencap > "$OUT/$1.raw" 2>/dev/null && python3 e2e/preview.py "$OUT/$1.raw" "$1" 8; rm -f "$OUT/$1.raw"; }
+preview() { adb exec-out screencap > "$OUT/$1.raw" 2>/dev/null && python3 e2e/preview.py "$OUT/$1.raw" "$1" 8; rm -f "$OUT/$1.raw"; }
 # The slow emulator sometimes shows "System UI isn't responding" ON TOP of everything – then the bot only sees that
 # window and no tap arrives (run 6). Remove the window with "Back" (= "Wait"); the fake game ignores "Back".
-anr_weg() {
+anr_gone() {
   for n in 1 2 3 4; do
     f=$(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')
     case "$f" in
@@ -56,10 +56,10 @@ position() {
 }
 # Nov 23: state of the bot from the debug test control: RUNNING (running), PAUSE, STOPPED (stopped) or READY, plus
 # the last stop reason.
-state() { adb shell am broadcast -n "$STEUER" -a "$BOT.TEST_STATUS" | sed -n 's/.*data="\(.*\)".*/\1/p' | tr -d '\r'; }
+state() { adb shell am broadcast -n "$CONTROL" -a "$BOT.TEST_STATUS" | sed -n 's/.*data="\(.*\)".*/\1/p' | tr -d '\r'; }
 # Nov 23: some stops lock the screen on purpose (e.g. "unknown window"). Wake it and close the lock screen (the emulator
 # has no PIN), so that the fake game is in front again.
-wecken() {
+wake() {
   w=""
   for n in 1 2 3; do
     adb shell input keyevent KEYCODE_WAKEUP
@@ -81,12 +81,12 @@ next_running() {
   # Run 27: such a stop locks the screen 3 s later – wait for that, otherwise it locks again right after waking it
   # (then the restarted bot, the volume keys and CHECK-2 all ran with the screen off).
   sleep 5
-  wecken "$1"
-  steuer TEST_START
+  wake "$1"
+  control TEST_START
   note "RESTARTED ($1): $(state)"
   if [ "${2:-}" = pocket ]; then
     sleep 5
-    steuer TEST_POCKET
+    control TEST_POCKET
   fi
   sleep 15
 }
@@ -113,7 +113,7 @@ adb shell wm size; adb shell wm density
 
 note "App build: $FLAVOR ($BOT)"
 adb install -r -g "$APK" | tee -a "$OUT/flow.txt"
-adb install -r -g fakegame-app/build/outputs/apk/debug/fakegame-debug.apk | tee -a "$OUT/flow.txt"
+adb install -r -g fakegame-app/build/outputs/apk/debug/fakegame-app-debug.apk | tee -a "$OUT/flow.txt"
 
 # Turn on the bot's accessibility service.
 adb shell settings put secure enabled_accessibility_services "$BOT/io.github.hustlebot.ihauctionbot.app.BotService"
@@ -124,43 +124,43 @@ note "Accessibility services: $(adb shell settings get secure enabled_accessibil
 # Rule as in the game test: C- 10–20, only the last 5 minutes. Pocket mode not automatic (a touch stops the bot).
 # 1.31 (default "Nothing" – no shield): part 1 runs without a shield, like on a real phone. Part 2 turns on pocket
 # mode during the run, part 4 sets "Bot stops" beforehand.
-steuer TEST_CONFIGURE --es rules "C-,10,20,5" --es password 1234 --es touch NOTHING
+control TEST_CONFIGURE --es rules "C-,10,20,5" --es password 1234 --es touch NOTHING
 
 # Start the fake game: limit 12 entries, 9 bids are already in My Biddings (some outbid).
 adb shell am start -n "$ATT_ACT" --ei limit 12 --ei start 9 --el outbid 30000 --ei loading 5 --ei confirm 4 --es password 1234 | tee -a "$OUT/flow.txt"
 sleep 25
-anr_weg "fake game started"
+anr_gone "fake game started"
 image 00-fakegame
 position "fake game started"
-vorschau 00-fakegame
+preview 00-fakegame
 note "CHECK-1 (the tap must arrive at the fake game)"
 adb shell input tap 2500 650
 sleep 2
 
 # --- 1. Normal run
-steuer TEST_START
+control TEST_START
 note "BOT START"
 for i in $(seq 1 $((RUN_MIN * 2))); do
   sleep 30
-  anr_weg "run"
+  anr_gone "run"
   image "run-$i"
-  [ "$i" = 2 ] && vorschau run-2
+  [ "$i" = 2 ] && preview run-2
   [ $((i % 2)) = 0 ] && position "run after $((i / 2)) min"
 done
 next_running "normal run"
 
 # --- 2. Pocket mode: foreign taps are swallowed, the bot keeps running
-anr_weg "before pocket mode"
+anr_gone "before pocket mode"
 note "POCKET ON"
-steuer TEST_POCKET
+control TEST_POCKET
 sleep 10
 image pocket-1
-vorschau pocket-1
+preview pocket-1
 note "FOREIGN-POCKET (5 taps, must NOT arrive)"
 for k in 1 2 3 4 5; do adb shell input tap 2500 700; sleep 1.3; done
 for i in 1 2 3 4; do
   sleep 30
-  anr_weg "pocket mode"
+  anr_gone "pocket mode"
   image "pocket-run-$i"
 done
 position "pocket mode"
@@ -171,11 +171,11 @@ note "EMERGENCY-STOP"
 # Run 27: with the screen off Android does not pass the volume keys on at all – note the state for the analysis.
 note "Screen before the keys: $(adb shell dumpsys power | grep -m1 -o 'mWakefulness=[A-Za-z]*' | tr -d '\r')"
 # Nov 23 (diagnostics): which input device has the volume keys, and does the kernel see the keys at all?
-adb shell getevent -lp > "$OUT/eingabegeraete.txt" 2>&1 || true
-KEYS_DEVICE=$(awk '/^add device/ {d = $NF} /KEY_VOLUMEDOWN/ {print d; exit}' "$OUT/eingabegeraete.txt" | tr -d '\r')
+adb shell getevent -lp > "$OUT/inputDevices.txt" 2>&1 || true
+KEYS_DEVICE=$(awk '/^add device/ {d = $NF} /KEY_VOLUMEDOWN/ {print d; exit}' "$OUT/inputDevices.txt" | tr -d '\r')
 timeout 15 adb shell getevent -lt > "$OUT/getevent.txt" 2>&1 &
 sleep 1
-emergencyStop_da() { adb logcat -d -s IHBot | grep -q "Emergency stop:"; }
+emergency_stop_seen() { adb logcat -d -s IHBot | grep -q "Emergency stop:"; }
 # 1st way: "adb shell input keyevent" injects the keys behind the accessibility service's filter – onKeyEvent never sees
 # them (runs 9/14/15). Through the emulator console they should come like the device's own buttons.
 # (Run 16: the console does not know "EV_SYN:SYN_REPORT" – keys one by one, then EV_SYN with a number.)
@@ -189,7 +189,7 @@ sleep 4
 # Android they then come from that device, like a real button press. (Run 25: the console keys never reached the
 # kernel – getevent saw none – and the shell may not write to the device: "Permission denied". The emulator image has
 # "su", so as root.)
-if ! emergencyStop_da && [ -n "$KEYS_DEVICE" ]; then
+if ! emergency_stop_seen && [ -n "$KEYS_DEVICE" ]; then
   SEQUENCE="sendevent $KEYS_DEVICE 1 114 1; sendevent $KEYS_DEVICE 1 115 1; sendevent $KEYS_DEVICE 0 0 0; sleep 0.15; sendevent $KEYS_DEVICE 1 114 0; sendevent $KEYS_DEVICE 1 115 0; sendevent $KEYS_DEVICE 0 0 0"
   if adb shell "su 0 id" 2>/dev/null | grep -q "uid=0"; then
     note "Volume keys once more via sendevent (as root) on $KEYS_DEVICE"
@@ -201,7 +201,7 @@ if ! emergencyStop_da && [ -n "$KEYS_DEVICE" ]; then
   # Real volume keys also show Android's volume panel at the right edge – let it go away before CHECK-2.
   sleep 5
 fi
-if emergencyStop_da; then
+if emergency_stop_seen; then
   note "EMERGENCY-STOP KEYS ARRIVED"
 else
   # Runs 9–24: the emulator never passed the volume keys to the accessibility service. That part needs a phone test –
@@ -209,10 +209,10 @@ else
   # through the debug test control. check.py reports this as "EMULATOR LIMITATION", not as passed.
   note "EMULATOR LIMITATION – needs a phone test: the volume keys did not reach the accessibility service"
   note "TEST-CONTROL EMERGENCY STOP (the same emergency stop as the keys)"
-  steuer TEST_EMERGENCY_STOP
+  control TEST_EMERGENCY_STOP
 fi
 sleep 4
-anr_weg "after the emergency stop"
+anr_gone "after the emergency stop"
 image emergencyStop
 note "CHECK-2 (after the emergency stop the tap must arrive again)"
 adb shell input tap 2500 650
@@ -221,21 +221,21 @@ position "after the emergency stop"
 # Review before publishing (Nov 22): key codes are no longer logged – only the emergency stop line.
 echo "--- Did the keys reach the accessibility service?"; adb logcat -d -s IHBot | grep "Emergency stop" | tail -n 8
 echo "--- Input device with the volume keys: ${KEYS_DEVICE:-none found}; key events the kernel saw:"
-[ -n "$KEYS_DEVICE" ] && tr -d '\r' < "$OUT/eingabegeraete.txt" | grep -A1 -E " ${KEYS_DEVICE}\$" | head -n 2
+[ -n "$KEYS_DEVICE" ] && tr -d '\r' < "$OUT/inputDevices.txt" | grep -A1 -E " ${KEYS_DEVICE}\$" | head -n 2
 grep -E "KEY_VOLUME" "$OUT/getevent.txt" | head -n 8
 echo "--- Accessibility service:"; adb shell dumpsys accessibility | grep -i -E "BotService|filterKey|KeyEvents|capabilities" | head -n 8
 # Part 4 should not depend on whether the emergency stop worked: stop the bot for sure, then restart with "Bot stops".
-steuer TEST_STOP
+control TEST_STOP
 sleep 3
 
 # --- 4. Restart (normal): a touch is swallowed and stops the bot
-wecken "before part 4"
-steuer TEST_CONFIGURE --es rules "C-,10,20,5" --es password 1234 --es touch STOPPING
-steuer TEST_START
+wake "before part 4"
+control TEST_CONFIGURE --es rules "C-,10,20,5" --es password 1234 --es touch STOPPING
+control TEST_START
 note "START-2"
 sleep 40
 next_running "before the touch"
-anr_weg "before the touch"
+anr_gone "before the touch"
 note "TOUCH (must NOT arrive, stops the bot)"
 adb shell input tap 2500 720
 sleep 5
@@ -245,16 +245,16 @@ sleep 3
 position "after the touch"
 
 note "TEST END"
-steuer TEST_STOP
+control TEST_STOP
 sleep 5
 
 adb shell run-as "$ATT" cat files/fakegame.log > "$OUT/fakegame.log" 2>&1 || true
-adb shell run-as "$ATT" cat files/stand.txt > "$OUT/fakegame-stand.txt" 2>&1 || true
+adb shell run-as "$ATT" cat files/state.txt > "$OUT/fakegame-state.txt" 2>&1 || true
 adb shell run-as "$BOT" cat files/log.txt > "$OUT/log.txt" 2>&1 || true
 adb logcat -d > "$OUT/logcat.txt" 2>&1 || true
 echo "=== fakegame.log (start) ==="; head -n 40 "$OUT/fakegame.log"
 echo "=== fakegame.log (end) ==="; tail -n 30 "$OUT/fakegame.log"
-echo "=== fakegame-stand.txt ==="; cat "$OUT/fakegame-stand.txt"
+echo "=== fakegame-state.txt ==="; cat "$OUT/fakegame-state.txt"
 echo "=== log.txt: shield, pocket mode, stops, blocked taps ==="
 grep -iE "shield|pocket mode|emergency stop|touched|stop|locked|test control|in front|list moved" "$OUT/log.txt" | head -n 120
 echo "=== log.txt (end) ==="; tail -n 100 "$OUT/log.txt"

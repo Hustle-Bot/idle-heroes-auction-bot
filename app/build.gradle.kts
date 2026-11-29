@@ -9,7 +9,7 @@ plugins {
 val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 val versionGap = 100
 
-// The app: product flavor "oss" (dimension "ausgabe") – offline (no INTERNET permission), reports stay on the phone.
+// The app: product flavor "oss" (dimension "edition") – offline (no INTERNET permission), reports stay on the phone.
 
 android {
     namespace = "io.github.hustlebot.ihauctionbot.app"
@@ -39,10 +39,10 @@ android {
         }
     }
 
-    flavorDimensions += "ausgabe"
+    flavorDimensions += "edition"
     productFlavors {
         create("oss") {
-            dimension = "ausgabe"
+            dimension = "edition"
             applicationId = "io.github.hustlebot.ihauctionbot"
             // Release: only signed with the own key from the environment – otherwise the release APK stays unsigned.
             signingConfigs.findByName("own")?.let { signingConfig = it }

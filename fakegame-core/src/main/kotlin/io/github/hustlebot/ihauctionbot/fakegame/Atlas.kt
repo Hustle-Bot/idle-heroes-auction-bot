@@ -20,7 +20,7 @@ fun interface Images {
 /** A piece cut out of a screenshot. [mask] = only these pixels are drawn (null = all). */
 class Piece(val widthPx: Int, val heightPx: Int, val pixel: IntArray, val mask: BooleanArray? = null) {
     companion object {
-        fun out(b: Image, x0: Int, y0: Int, x1: Int, y1: Int, mask: ((Int, Int) -> Boolean)? = null): Piece {
+        fun extract(b: Image, x0: Int, y0: Int, x1: Int, y1: Int, mask: ((Int, Int) -> Boolean)? = null): Piece {
             val br = x1 - x0
             val h = y1 - y0
             val px = IntArray(br * h) { i -> b.argb(x0 + i % br, y0 + i / br) }
@@ -49,22 +49,22 @@ class Atlas(private val images: Images) {
     val bidWindowImage: Image = images.loadImage("bid-window")
     val filter: Image = images.loadImage("filter-window")
     val sortWindowImage: Image = images.loadImage("sort-window")
-    val load: Image = images.loadImage("loading-stern")
+    val load: Image = images.loadImage("loading-star")
     val confirmWindow: Image = images.loadImage("confirm-18")
 
     /** A card (row) without an icon: from market-c-minus, top edge 314. Crop [CARD_X0]..[CARD_X1], t-8..t+158. */
-    val card: Piece = Piece.out(market, CARD_X0, 314 - CARD_ABOVE, CARD_X1, 314 + CARD_BELOW)
+    val card: Piece = Piece.extract(market, CARD_X0, 314 - CARD_ABOVE, CARD_X1, 314 + CARD_BELOW)
 
     /** Background between the cards (15 lines from the gap below the first card), gets tiled. */
-    val spacing: Piece = Piece.out(market, CARD_X0, 474, CARD_X1, 489)
-    val gapMine: Piece = Piece.out(myBidsImage, CARD_X0, 374 + 160, CARD_X1, 374 + 175)
+    val spacing: Piece = Piece.extract(market, CARD_X0, 474, CARD_X1, 489)
+    val gapMine: Piece = Piece.extract(myBidsImage, CARD_X0, 374 + 160, CARD_X1, 374 + 175)
 
     /** Clock (I am in front) and hammer (outbid) on the right of the row: 100 × 100 around (2045, t + 76). */
-    val clock: Piece = Piece.out(myBidsImage, 1995, 374 + 26, 2095, 374 + 126)
-    val hammer: Piece = Piece.out(images.loadImage("market-after-bid"), 1995, 314 + 26, 2095, 314 + 126)
+    val clock: Piece = Piece.extract(myBidsImage, 1995, 374 + 26, 2095, 374 + 126)
+    val hammer: Piece = Piece.extract(images.loadImage("market-after-bid"), 1995, 314 + 26, 2095, 314 + 126)
 
     /** Red X at the top right (My Biddings), from my-bids-50-crosses (row 477): x 2255..2332, t-14..t+46. */
-    val cross: Piece = Piece.out(images.loadImage("my-bids-50-crosses"), 2255, 477 - 14, 2332, 477 + 46)
+    val cross: Piece = Piece.extract(images.loadImage("my-bids-50-crosses"), 2255, 477 - 14, 2332, 477 + 46)
 
     /** "Bidding successful …" (over the list) and "Server status code:-7" (in the Bid window). */
     val successMessage: Pair<Int, Piece> = band(images.loadImage("market-toast-success-1"))
@@ -186,7 +186,7 @@ class Atlas(private val images: Images) {
         private fun cut(b: Image, x0: Int, y0: Int, x1: Int, y1: Int, dy: Int, colorOnly: Boolean = false): SignImage {
             val r = EDGE
             val reason = background(b, x0 - r, y0 - r, x1 + r, y1 + r)
-            val s = Piece.out(b, x0 - r, y0 - r, x1 + r + 1, y1 + r + 1) { x, y ->
+            val s = Piece.extract(b, x0 - r, y0 - r, x1 + r + 1, y1 + r + 1) { x, y ->
                 val f = b.colorValue(x, y)
                 val filling = font.belongs(f)
                 val inside = x in x0..x1 && y in y0..y1
@@ -216,7 +216,7 @@ class Atlas(private val images: Images) {
         val half = m.widthPx / 2 + 24
         val y0 = (m.yTop - 4).coerceAtLeast(0)
         val y1 = (m.yBottom + 5).coerceAtMost(b.heightPx)
-        return y0 to Piece.out(b, 1356 - half, y0, 1356 + half, y1)
+        return y0 to Piece.extract(b, 1356 - half, y0, 1356 + half, y1)
     }
 
     companion object {

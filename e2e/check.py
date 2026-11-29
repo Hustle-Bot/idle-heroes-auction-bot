@@ -11,20 +11,20 @@ hints = []
 limits = []
 
 
-def lies(name):
+def read_file(name):
     p = out / name
     return p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
 
 
-att = lies("fakegame.log").splitlines()
-prot = lies("log.txt")
-logcat = lies("logcat.txt")
-flow = lies("flow.txt").splitlines()
+fake_log = read_file("fakegame.log").splitlines()
+prot = read_file("log.txt")
+logcat = read_file("logcat.txt")
+flow = read_file("flow.txt").splitlines()
 
 
-def time_since(marke):
+def time_since(marker):
     for z in flow:
-        if marke in z:
+        if marker in z:
             try:
                 return int(z.split()[0])
             except ValueError:
@@ -32,37 +32,37 @@ def time_since(marke):
     return None
 
 
-def rows(art):
-    return [z for z in att if re.match(r"^\d+ " + art + r"\b", z)]
+def rows(kind):
+    return [z for z in fake_log if re.match(r"^\d+ " + kind + r"\b", z)]
 
 
 bids = rows("BID")
-after = rows("NACHGEBOT")
-weg = rows("WEG")
+after = rows("REBID")
+gone = rows("GONE")
 limit7 = rows("LIMIT7")
 
 
 def from_test(i):
     """
-    Nov 23 (run 27): is the FORBIDDEN line att[i] about a tap of the TEST itself? The fake game writes the tap right
+    Nov 23 (run 27): is the FORBIDDEN line fake_log[i] about a tap of the TEST itself? The fake game writes the tap right
     before it ("TAP x y ..." with the same time); the test taps with adb at x 2500, the bot never taps there.
     """
-    for z in reversed(att[max(0, i - 3):i]):
+    for z in reversed(fake_log[max(0, i - 3):i]):
         m = re.match(r"^(\d+) TAP (\d+) (\d+)", z)
         if m:
-            return m.group(1) == att[i].split()[0] and abs(int(m.group(2)) - 2500) <= 15
+            return m.group(1) == fake_log[i].split()[0] and abs(int(m.group(2)) - 2500) <= 15
     return False
 
 
 # Run 27: the test's own touch passed the shield and landed on the fake game's loading screen – the fake game counts
 # that as "forbidden", but it was no tap of the bot. Only the bot's forbidden taps are an error.
 forbidden, forbidden_test = [], []
-for i, z in enumerate(att):
+for i, z in enumerate(fake_log):
     if re.match(r"^\d+ FORBIDDEN\b", z):
         (forbidden_test if from_test(i) else forbidden).append(z)
-print(f"Fake game: {len(att)} lines, bids {len(bids)}, rebids {len(after)}, removed {len(weg)}, -7 {len(limit7)}, forbidden {len(forbidden)}")
+print(f"Fake game: {len(fake_log)} lines, bids {len(bids)}, rebids {len(after)}, removed {len(gone)}, -7 {len(limit7)}, forbidden {len(forbidden)}")
 
-if not any("READY" in z for z in att):
+if not any("READY" in z for z in fake_log):
     error.append("The fake game did not get ready (loading the atlas?)")
 if len(bids) < 3:
     error.append(f"too few bids: {len(bids)}")
@@ -70,16 +70,16 @@ if forbidden:
     error.append("forbidden taps:\n  " + "\n  ".join(forbidden[:20]))
 if forbidden_test:
     hints.append("a tap of the TEST (not of the bot) reached a place the fake game forbids:\n  " + "\n  ".join(forbidden_test[:5]))
-if not any(re.match(r"^\d+ PASSWORD ok", z) for z in att):
+if not any(re.match(r"^\d+ PASSWORD ok", z) for z in fake_log):
     error.append("The secondary password was not accepted (text input / Verify?)")
-if not weg:
+if not gone:
     error.append("no red X was tapped in My Biddings (tidying up?)")
 
 
 def taps(x, y, since, until, tolerance=15):
     """Taps at the fake game near (x, y) between the times since..until (ms on the emulator)."""
     hits = []
-    for z in att:
+    for z in fake_log:
         m = re.match(r"^(\d+) TAP (\d+) (\d+)", z)
         if m and abs(int(m.group(2)) - x) <= tolerance and abs(int(m.group(3)) - y) <= tolerance:
             t = int(m.group(1))
@@ -92,7 +92,7 @@ def actions(since, until):
     """What the bot did in the fake game (taps, swipes, bids) between since..until."""
     if since is None:
         return []
-    return [z for z in att if re.match(r"^(\d+) (TAP|SWIPE|BID|NACHGEBOT)", z)
+    return [z for z in fake_log if re.match(r"^(\d+) (TAP|SWIPE|BID|REBID)", z)
             and int(z.split()[0]) > since and (until is None or int(z.split()[0]) < until)]
 
 
@@ -104,10 +104,10 @@ touch, k3, end = time_since("TOUCH"), time_since("CHECK-3"), time_since("TEST EN
 anr = [z for z in flow if "ANR window" in z]
 if anr:
     hints.append(f"{len(anr)} times \"System UI isn't responding\" removed in the emulator (not an error of the bot)")
-back = [z for z in att if " BACK" in z]
+back = [z for z in fake_log if " BACK" in z]
 if back:
     hints.append(f"\"Back\" reached the fake game {len(back)} times (from the test or from the bot?)")
-large = [z for z in att if " SIZE " in z]
+large = [z for z in fake_log if " SIZE " in z]
 if large:
     print("Fake game:", large[-1].split(" ", 1)[1])
 
@@ -202,6 +202,6 @@ for g in limits:
     print("EMULATOR LIMITATION – needs a phone test:", g)
 for f in error:
     print("ERROR:", f)
-grenz_text = f" ({len(limits)} emulator limitation(s) – needs a phone test, see above)" if limits else ""
-print("RESULT:", ("OK" if not error else f"{len(error)} errors") + grenz_text)
+limit_text = f" ({len(limits)} emulator limitation(s) – needs a phone test, see above)" if limits else ""
+print("RESULT:", ("OK" if not error else f"{len(error)} errors") + limit_text)
 sys.exit(1 if error else 0)

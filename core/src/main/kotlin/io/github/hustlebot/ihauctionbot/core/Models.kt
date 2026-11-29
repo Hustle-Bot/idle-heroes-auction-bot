@@ -111,7 +111,7 @@ enum class MessageKind {
          * null = no usable text (not read, too short) → the band's size decides as before. Two different key words at once
          * (e.g. "successful" and "too frequently") → [FOREIGN]: never guess.
          */
-        fun out(text: String?): MessageKind? {
+        fun extract(text: String?): MessageKind? {
             val t = text?.replace(Regex("\\s+"), " ")?.trim() ?: return null
             if (t.count { it.isLetter() } < MIN_LETTERS) return null
             val hits = listOfNotNull(
@@ -141,7 +141,7 @@ data class Message(
     val text: String? = null,
 ) {
     /** Nov 26: what the text says (null = no usable text – then the width rules below decide). */
-    val kind: MessageKind? get() = MessageKind.out(text)
+    val kind: MessageKind? get() = MessageKind.extract(text)
 
     /** Nov 26: was the message recognized by its TEXT (not only by the size of the band)? */
     val byText: Boolean get() = kind != null

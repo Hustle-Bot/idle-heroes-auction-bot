@@ -111,7 +111,7 @@ class ReviewTest {
      * check is: no bid, no "goal planned". If the remaining times stay unreadable, it stops (next test).
      */
     @Test
-    fun `rule without time limit, remaining time unreadable - goal 1 reached, bot quietFor waits forever`() {
+    fun `rule without time limit, remaining time unreadable - goal 1 reached, bot still waits forever`() {
         val game = GameFake(start)
         game.withConfirm = false
         game.row("C-", 15, 30, 1, 1, 1)

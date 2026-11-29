@@ -39,7 +39,7 @@ enum class Font {
     /** Does this pixel belong to the fill of a digit? */
     fun belongs(f: ColorRgb): Boolean = belongs(f.r, f.g, f.b)
 
-    /** Nov 11 (speed): the same directly from the primary colors, without creating a Color object for every pixel. */
+    /** Nov 11 (speed): the same directly from the primary colors, without creating a ColorRgb object for every pixel. */
     fun belongs(r: Int, g: Int, b: Int): Boolean = when (this) {
         WHITE, SG -> r > 205 && g > 205 && b > 212 && maxOf(r, g, b) - minOf(r, g, b) < 35
         BRIGHT -> (r * 30 + g * 59 + b * 11) / 100 > 205 && r >= b

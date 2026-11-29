@@ -60,7 +60,7 @@ class BidManagerAndStopTest {
     }
 
     @Test
-    fun `Nov 11 - 30 bids, 5 of them outbid - quietFor 30, only X or auction end count down`() {
+    fun `Nov 11 - 30 bids, 5 of them outbid - still 30, only X or auction end count down`() {
         val v = BidManager()
         for (i in 1..30) v.bidPlaced("$i-$i-$i", "B-", 31, 600 + i, t0)
         assertEquals(30, v.records)
