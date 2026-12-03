@@ -226,6 +226,13 @@ data class Pace(
     /** Like [oldImageMs], after "Bid", "Confirm" and "Verify" (the game waits for the server there). */
     val oldImageWindowMs: Long = 8000,
     /**
+     * Dec 3 (live test 1.68, every bid waited 3–7 s): two copies at the same price have the same Bid window and the same
+     * confirm window – the next copy's windows counted as "old" for up to [oldImageWindowMs]. Now: when the bot opens the
+     * NEXT copy's Bid window, an earlier Bid window counts as old only this much longer; when it taps "Bid" there, an
+     * earlier confirm window likewise (screenshots in transit). Everything else keeps its full time.
+     */
+    val oldScreenshotAfterSwitchMs: Long = 800,
+    /**
      * Nov 11 (review: slow mobile network): after "Bid", "Confirm" or "Verify" the window closes
      * by itself as soon as the server answers. At home the list screenshot came after 0.5–0.8 s (report Nov 11); on a
      * mobile network the answer can take a few seconds. For this long afterwards the X at the top is NEVER tapped (unless
@@ -423,14 +430,23 @@ const val SAME_SPOT_PX = 8
  * Nov 23 (review round 3): the menu and tab taps too (Auction Market, Bidding Market, My Biddings, tab Items for Bidding) –
  * each of them loads a list, so they are under the same gap of [Pace.queryGapMs] (see [AuctionBot.navigationTooEarly]).
  */
+/** Dec 1: the lowest price a copy can have in the game – a rule with a lower max price can never bid (buyout only). */
+private const val GAME_MIN_PRICE = 10
+
+/** Dec 2: timing line per bid ([AuctionBot] bidTimings) – at most this many wait reasons, given up after this long. */
+private const val MAX_WAIT_REASONS = 6
+private const val MAX_TIMING_MS = 60_000L
+/** Dec 3: unrecognized screenshots for this long count like a loading screen (see AuctionBot.unknownSince). */
+private const val UNKNOWN_AS_LOADING_MS = 2000L
+
 private val LIST_QUERY = setOf(
-    GameButton.REFRESH, GameButton.FILTER_OK, GameButton.SORT_RANK_ASC, GameButton.SORT_PRICE_ASC,
+    GameButton.REFRESH, GameButton.FILTER_OK, GameButton.SORT_RANK_ASC, GameButton.SORT_PRICE_ASC, GameButton.SORT_BUYOUT_UP,
     GameButton.MENU_AUCTION_MARKET, GameButton.MENU_BIDDER_MARKET, GameButton.MENU_MY_BIDS, GameButton.TAB_BID,
 )
 
 /** After these taps the list shows other rows – what was remembered (Nov 9) is forgotten. */
 private val LIST_CHANGES = setOf(
-    GameButton.REFRESH, GameButton.FILTER, GameButton.FILTER_OK, GameButton.SORT, GameButton.SORT_RANK_ASC, GameButton.SORT_PRICE_ASC,
+    GameButton.REFRESH, GameButton.FILTER, GameButton.FILTER_OK, GameButton.SORT, GameButton.SORT_RANK_ASC, GameButton.SORT_PRICE_ASC, GameButton.SORT_BUYOUT_UP,
     GameButton.MENU_AUCTION_MARKET, GameButton.MENU_BIDDER_MARKET, GameButton.MENU_MY_BIDS, GameButton.TAB_BID,
 )
 
@@ -438,7 +454,7 @@ private val LIST_CHANGES = setOf(
  * Nov 11 (long run, review): after a tap on these buttons a window closes by itself as soon as the game
  * answers (see [Pace.windowClosedWaitMs]). For our own X, [Pace.xAfterWindowTapMs] applies.
  */
-private val WINDOW_BUTTONS = setOf(GameButton.BID, GameButton.CONFIRM, GameButton.PASSWORD_OK, GameButton.BUYOUT)
+private val WINDOW_BUTTONS = setOf(GameButton.BID, GameButton.CONFIRM, GameButton.PASSWORD_OK, GameButton.BUYOUT_PRICE)
 
 /** Nov 22 (reconnect): these screens mean "the game is back in the auction house". */
 private val AUCTION_HOUSE = setOf(Place.MARKET, Place.MY_BIDS, Place.MARKET_DISPLAY, Place.AUCTION_HOUSE_OTHER)
@@ -787,8 +803,11 @@ class AuctionBot(
         ) : Phase
         data class BidTapped(val goal: Target, val since: Instant) : Phase
 
-        /** Nov 22 (buyout): "Buyout Price" was tapped at [since]; [sgBefore] = SG balance just before. */
-        data class BuyoutTapped(val goal: Target, val since: Instant, val sgBefore: Int?) : Phase
+        /**
+         * Nov 22 (buyout): "Buyout Price" was tapped at [since]; [sgBefore] = SG balance just before.
+         * Dec 3: [confirmedAt] = when "Confirm" was tapped in the game's "Confirm purchasing directly?" window.
+         */
+        data class BuyoutTapped(val goal: Target, val since: Instant, val sgBefore: Int?, val confirmedAt: Instant? = null) : Phase
         data class Confirmed(val goal: Target, val since: Instant) : Phase
         /**
          * Set the filter. Nov 9 (speed): first everything in ONE [Action.Series] (rank on/off + both
@@ -801,9 +820,10 @@ class AuctionBot(
             val step: FilterStep = FilterStep.RANK,
             val single: Boolean = false,
         ) : Phase
-        data class FilterCheck(val tier: String, val refreshed: Boolean = false) : Phase
+        data class FilterCheck(val tier: String, val refreshedOnce: Boolean = false) : Phase
         data object Sort : Phase
-        data class Password(val goal: Target?, val entered: Boolean, val checkedAt: Instant?) : Phase
+        /** Dec 3: [buyout] = the secondary password came after "Buyout Price" (then [goal] is null). */
+        data class Password(val goal: Target?, val entered: Boolean, val checkedAt: Instant?, val buyout: BuyoutTapped? = null) : Phase
     }
 
     private enum class FilterStep { RANK, MIN, MAX, DONE, CHECK_FOLLOWUP }
@@ -854,7 +874,7 @@ class AuctionBot(
         val withClock = HashSet<String>()
 
         /** Nov 26: My Biddings was refreshed once in this pass (never more often). */
-        var refreshed = false
+        var refreshedOnce = false
 
         /**
          * Nov 26: copies known as outbid when the pass began (from the Bidding Market). Reading My Biddings updates the
@@ -1111,6 +1131,18 @@ class AuctionBot(
     private fun filterMax(rule: SearchRule): Int =
         if (buyoutOn && rule.buyoutMax != null) maxOf(rule.maxPrice, rule.buyoutMax) else rule.maxPrice
 
+    /**
+     * Dec 1 (owner: "buyouts as fast as possible, but smooth"): with buyout on, a rule whose max price is below the game's
+     * lowest price ([GAME_MIN_PRICE]) can never bid – it only buys out. Its list is sorted by "Buyout Price ↑"
+     * (cheapest buyout at the top), it never bids, and it refreshes at the shortest allowed gap.
+     */
+    private fun buyoutOnly(rule: SearchRule): Boolean = buyoutOn && rule.buyoutMax != null && rule.maxPrice < GAME_MIN_PRICE
+
+    /** The sort order the bot wants for [rule] – "Awakened Tier ↑" (ending soon at the top), buyout-only "Buyout Price ↑". */
+    private fun wantedSort(rule: SearchRule): Sorting = if (buyoutOnly(rule)) Sorting.BUYOUT else Sorting.RANK
+
+    private fun sortName(s: Sorting): String = if (s == Sorting.BUYOUT) "Buyout Price ↑" else "Awakened Tier ↑"
+
     private var sortAttempts = 0
     private var beforeSwipes: List<String>? = null
     private val attempt = HashMap<String, Int>()
@@ -1144,6 +1176,9 @@ class AuctionBot(
 
     /** Nov 22 (buyout): copies for which the Buyout button was tapped (or the attempt was given up) – never again. */
     private val buyoutAttempted = HashSet<String>()
+
+    /** Dec 3: copies on which "Buyout Price" was tapped once more after the secondary password (at most once each). */
+    private val buyoutAfterPassword = HashSet<String>()
 
     /** Nov 22 (buyout): after the window closed – did the SG drop by the buyout price? */
     private class BuyoutCheck(val goal: Target, val sgBefore: Int?, val at: Instant)
@@ -1390,6 +1425,13 @@ class AuctionBot(
      */
     private var loadingOverAt: Instant? = null
 
+    /**
+     * Dec 3 (long runs): since when the screenshots are not recognized (a pop-up, a dark image; the bot taps nothing). If
+     * that lasted [UNKNOWN_AS_LOADING_MS] or longer, it ends like a loading screen ([loadingOverAt]): before, a pop-up of
+     * 10-20 s while waiting after "Bid" counted as "window does not close" and stopped the bot.
+     */
+    private var unknownSince: Instant? = null
+
     /** Nov 11: cleaning up My Biddings after "-7" or at about 50 (null = not right now). */
     @Volatile
     private var cleanup: Cleanup? = null
@@ -1540,6 +1582,7 @@ class AuctionBot(
 
     fun step(current: Instant): Outcome {
         val e = stepInternal(current)
+        bidTimings(e, current)
         sgPlanned = lastSg?.let { budgetSpent(it) }
         // Nov 23 ([Driver]): the driver's own lock checks EVERY action of the run – also those of the bot's own paths.
         val l = driver
@@ -1554,6 +1597,55 @@ class AuctionBot(
         // stopped if it is asked again).
         if (e is Outcome.Done && stopped == null) return finish(e.reason)
         return e
+    }
+
+    // ---------------- Dec 2 (live test: ~4 s on the confirm window before "Confirm"): timing in the log ----------------
+
+    /** When "Bid" was tapped for the bid in progress (null = none). */
+    private var bidTappedAt: Instant? = null
+
+    /** When the confirm window of that bid was first recognized (null = not yet). */
+    private var confirmWindowAt: Instant? = null
+
+    /** Why the bot waited between "Bid" and "Confirm" (screen: reason, each once, at most [MAX_WAIT_REASONS]). */
+    private val waitReasons = LinkedHashSet<String>()
+
+    /**
+     * One log line per bid: "Bid" → confirm window → "Confirm", with the reasons the bot waited in between – to find out where
+     * the seconds go (on BlueStacks the bot tapped Confirm only ~4 s after the window appeared, the game then needed 0.5 s).
+     */
+    private fun bidTimings(e: Outcome, current: Instant) {
+        val reason = (e as? Outcome.Act)?.botAction?.reason
+        if (reason != null && reason.startsWith("Bid for ")) {
+            bidTappedAt = current
+            confirmWindowAt = null
+            waitReasons.clear()
+            return
+        }
+        val bid = bidTappedAt ?: return
+        val place = lastScreen.place
+        if (place == Place.CONFIRM && confirmWindowAt == null) confirmWindowAt = current
+        when {
+            reason != null && reason.startsWith("Confirm ") -> {
+                val window = confirmWindowAt
+                logger(
+                    "⏱ Bid → confirm window " + (window?.let { duration(bid, it) } ?: "?") +
+                        " → Confirm " + (window?.let { duration(it, current) } ?: "?") +
+                        (if (waitReasons.isEmpty()) "" else " · waited: " + waitReasons.joinToString("; ")),
+                )
+                bidTappedAt = null
+            }
+            reason != null -> if (place != Place.CONFIRM && place != Place.BID && place != Place.SECONDARY_PASSWORD) bidTappedAt = null
+            Duration.between(bid, current).toMillis() > MAX_TIMING_MS -> bidTappedAt = null
+            else -> {
+                val text = when (e) {
+                    is Outcome.Wait -> e.reason
+                    is Outcome.Unsure -> "unsure: " + e.reason
+                    else -> null
+                }
+                if (text != null && waitReasons.size < MAX_WAIT_REASONS) waitReasons += "${place.name}: ${text.take(70)}"
+            }
+        }
     }
 
     /** Nov 23: the screen of the current step (for the [Driver] lock in [step]). */
@@ -1696,6 +1788,12 @@ class AuctionBot(
             loadingSince = null
             loadingOverAt = current
         }
+        unknownSince?.let { u ->
+            if (picture.place != Place.UNKNOWN) {
+                if (Duration.between(u, current).toMillis() >= UNKNOWN_AS_LOADING_MS) loadingOverAt = current
+                unknownSince = null
+            }
+        }
 
         // Nov 23 ([Driver]): the driver may know a screen the recognizer does not – its action then goes through all
         // the checks below like any other. null = as before.
@@ -1710,6 +1808,7 @@ class AuctionBot(
             null
         }
         if (picture.place == Place.UNKNOWN && driverKnows == null) {
+            if (unknownSince == null) unknownSince = current
             // Shortly after a tap: probably a window is opening → look again right away.
             val sameAs = transitionUntil?.let { current.isBefore(it) } == true
             // Nov 22 (buyout): an unknown window that stays after "Buyout Price" is probably a confirmation the bot does not
@@ -1787,6 +1886,20 @@ class AuctionBot(
                 else -> false
             }
             if (result.botAction !is Action.Swipe && !textOnly) {
+                // Dec 3: the next copy's Bid window was just opened / "Bid" was just tapped there – an earlier Bid window /
+                // confirm window only counts as old briefly (see [Pace.oldScreenshotAfterSwitchMs]).
+                val shortScreen = when {
+                    picture.place != Place.BID && picture.place != Place.CONFIRM && (phase as? Phase.BidOpen)?.since == current -> Place.BID
+                    picture.place == Place.BID && (phase as? Phase.BidTapped)?.since == current -> Place.CONFIRM
+                    else -> null
+                }
+                if (shortScreen != null) {
+                    val cap = current.plusMillis(pace.oldScreenshotAfterSwitchMs)
+                    for (i in oldImages.indices) {
+                        val (old, deadline) = oldImages[i]
+                        if (old.place == shortScreen && deadline.isAfter(cap)) oldImages[i] = old to cap
+                    }
+                }
                 oldImages += fingerprint to current.plusMillis(if (windowButton) pace.oldImageWindowMs else pace.oldImageMs)
             }
             transitionUntil = current.plusMillis(pace.transitionMs)
@@ -2034,7 +2147,11 @@ class AuctionBot(
         val rule = currentRule ?: activeRules.firstOrNull() ?: return
         when (val p = phase) {
             is Phase.BuyoutTapped -> logger("Buyout ${p.goal.id}: unknown whether it went through (connection/game was gone)")
-            is Phase.BidTapped, is Phase.Confirmed, is Phase.Password ->
+            is Phase.Password -> logger(
+                p.buyout?.let { "Buyout ${it.goal.id}: unknown whether it went through (connection/game was gone)" }
+                    ?: "A bid was in progress – the list shows later whether it counts",
+            )
+            is Phase.BidTapped, is Phase.Confirmed ->
                 logger("A bid was in progress – the list shows later whether it counts")
             else -> Unit
         }
@@ -2153,6 +2270,12 @@ class AuctionBot(
         // "Operated too frequently. Please retry in 3 second(s)." So the sort order waits until [Pace.queryGapMs] after
         // the last reload of the list (the window stays open meanwhile, nothing is tapped).
         queryTooEarly(current, pace.queryGapMs, "Sort window open, waiting a moment")?.let { return it }
+        // Dec 1: a buyout-only rule sorts by "Buyout Price ↑" (cheapest buyout at the top).
+        if (currentRule?.let { buyoutOnly(it) } == true) {
+            return tapOn(
+                picture, GameButton.SORT_BUYOUT_UP, "sort by Buyout Price ↑ (cheapest buyout at the top)", pace.afterSortingMs, LONG_TAP_MS,
+            )
+        }
         return tapOn(
             picture, GameButton.SORT_RANK_ASC, "sort by Awakened Tier ↑ (ending soon at the top)", pace.afterSortingMs, LONG_TAP_MS,
         )
@@ -2234,16 +2357,15 @@ class AuctionBot(
                 phase = Phase.Search
             }
             // Nov 22 (buyout): the window closed after "Buyout Price" – whether it went through shows in the SG balance.
-            is Phase.BuyoutTapped -> {
-                val price = p.goal.buyout ?: 0
-                // Like a bid: subtract it right away (the display shows it ~2 s later) – unless it already shows it.
-                lastSg = lastSg?.let { if (p.sgBefore != null && it <= p.sgBefore - price) it else it - price }
-                lastBidAt = current
-                buyoutCheck = BuyoutCheck(p.goal, p.sgBefore, current)
-                phase = Phase.Search
-            }
+            is Phase.BuyoutTapped -> buyoutBackToList(p, current)
             // After "Verify" straight to the list: password accepted, the bid was placed with it.
             is Phase.Password -> {
+                // Dec 3: the password came after "Buyout Price" – whether the buyout went through shows in the SG balance.
+                if (p.buyout != null) {
+                    if (p.checkedAt != null) passwordWorked()
+                    buyoutBackToList(p.buyout, current)
+                    return null
+                }
                 if (p.goal != null && p.checkedAt != null) {
                     passwordWorked()
                     registerBid(p.goal, p.goal.price, current, " – after the secondary password")
@@ -2254,6 +2376,16 @@ class AuctionBot(
             else -> Unit
         }
         return null
+    }
+
+    /** Nov 22 (buyout): back in the list after "Buyout Price" (and "Confirm") – the SG balance shows whether it went through. */
+    private fun buyoutBackToList(p: Phase.BuyoutTapped, current: Instant) {
+        val price = p.goal.buyout ?: 0
+        // Like a bid: subtract it right away (the display shows it ~2 s later) – unless it already shows it.
+        lastSg = lastSg?.let { if (p.sgBefore != null && it <= p.sgBefore - price) it else it - price }
+        lastBidAt = current
+        buyoutCheck = BuyoutCheck(p.goal, p.sgBefore, current)
+        phase = Phase.Search
     }
 
     /**
@@ -2324,17 +2456,19 @@ class AuctionBot(
         priceFieldsCheck(picture, rule, current)
         if (filterTier != rule.copyTier) return openFilter(picture, rule.copyTier)
 
-        // Nov 9: sort order "Awakened Tier ↑" (ending soon at the top).
-        if (picture.sorting == Sorting.RANK) {
+        // Nov 9: sort order "Awakened Tier ↑" (ending soon at the top). Dec 1: a buyout-only rule wants "Buyout Price ↑";
+        // any other known label (Price, or the other one of the two) is changed.
+        val wantedSortOrder = wantedSort(rule)
+        if (picture.sorting == wantedSortOrder) {
             sortAttempts = 0
-            sortStart?.let { logger("⏱ Sorted by Awakened Tier ↑ in ${duration(it, current)}") }
+            sortStart?.let { logger("⏱ Sorted by ${sortName(wantedSortOrder)} in ${duration(it, current)}") }
             sortStart = null
         }
-        if (picture.sorting == Sorting.PRICE && sortAttempts < 2) {
+        if (picture.sorting != wantedSortOrder && picture.sorting != Sorting.UNKNOWN && sortAttempts < 2) {
             sortAttempts++
             phase = Phase.Sort
             if (sortStart == null) sortStart = current
-            return tapOn(picture, GameButton.SORT, "change sort order to Awakened Tier ↑", pace.sortOpenMs)
+            return tapOn(picture, GameButton.SORT, "change sort order to ${sortName(wantedSortOrder)}", pace.sortOpenMs)
         }
 
         // Nov 9 (field test 1.9): only free (really read) rows count for "seen" and for checking
@@ -2495,12 +2629,14 @@ class AuctionBot(
                 // Never on a copy where our own bid is (or may be) in front – also when the clock icon was not recognized
                 // (long run: icon missing on one screenshot). Outbid ones (hammer) may be bought out.
                 val own = bids.bidAmount(id)
-                if (own != null && (own.state == BidManager.Standing.LEADING || bids.fresh(id, current) ||
+                if (own != null && (own.state == BidManager.Standing.LEADING || bids.refreshed(id, current) ||
                         (own.inList && z.sign != Sign.HAMMER))
                 ) {
                     continue
                 }
                 if (buyoutAmount > rule.buyoutMax || buyoutAmount > sg || (rest != null && buyoutAmount > rest)) continue
+                // Dec 1 (owner): "at most 1 SG above the normal price" – otherwise bid on it like on any other row.
+                if (!rule.buyoutCloseEnough(buyoutAmount, z.price)) continue
                 phase = Phase.BidOpen(
                     Target(
                         id, rule, buyoutAmount, z.timeLeftSec, rebid = false, listPriceKnown = z.price != null, buyout = buyoutAmount,
@@ -2513,8 +2649,19 @@ class AuctionBot(
             }
         }
 
+        // Dec 1 (owner: "buyouts as fast as possible, but smooth"): a buyout-only rule never bids. Sorted by
+        // "Buyout Price ↑", a free row whose buyout is readable and above the maximum means every row below is dearer too –
+        // no paging on: the next refresh (at the shortest allowed gap) shows new copies.
+        val onlyBuyout = buyoutOnly(rule)
+        val buyoutCap = rule.buyoutMax
+        if (onlyBuyout && buyoutCap != null && picture.sorting == Sorting.BUYOUT &&
+            free.any { it.buyoutPrice != null && it.buyoutPrice > buyoutCap }
+        ) {
+            return endRound(picture, current)
+        }
+
         var laterOnly = false
-        for (z in rows) {
+        if (!onlyBuyout) for (z in rows) {
             // Nov 26 (owner: "from top to bottom – not row 3 before the covered row 2, maybe through the message"): a row under
             // the message that is not known from memory – wait briefly until the band is gone instead of skipping to the next row.
             if (z.covered && (z.id == null || z.timeLeftSec == null) && !viaMessageFails &&
@@ -2539,7 +2686,7 @@ class AuctionBot(
             val own = bids.bidAmount(id)
             // Nov 9 (field test 1.9): just bid → this is mine (in front), even if the row still shows the
             // old icon – do not tap it again.
-            if (own != null && bids.fresh(id, current)) continue
+            if (own != null && bids.refreshed(id, current)) continue
             // Nov 11 (test against the fake game: "-7" came again and again): if by our own count 50 are already in
             // My Biddings and cleaning up is not allowed right now, do not start a NEW copy (would only get "-7") –
             // bidding again on our own bids goes on (they are already in there).
@@ -3085,7 +3232,12 @@ class AuctionBot(
         refreshWait(current)?.let { return it }
         roundWaiting = false
         // The next round without anything to do waits a bit longer (×1.5, at most [Pace.idleMaxMs]).
-        if (idleMs > 0) idleMs = minOf(idleMs * 3 / 2, pace.idleMaxMs)
+        // Dec 1: a buyout-only rule keeps the shortest allowed gap – a cheap buyout is gone within seconds.
+        if (currentRule?.let { buyoutOnly(it) } == true) {
+            idleMs = pace.idleMinMs
+        } else if (idleMs > 0) {
+            idleMs = minOf(idleMs * 3 / 2, pace.idleMaxMs)
+        }
         attempt.clear()
         tooExpensiveInRound = null
         beforeSwipes = null
@@ -3427,12 +3579,12 @@ class AuctionBot(
         val seen = picture.rows.mapNotNull { it.tier }
         val fits = letter !in "CBA" || seen.all { it == letter }
         if (!fits) {
-            if (!p.refreshed) {
+            if (!p.refreshedOnce) {
                 // Nov 22 (rate limit): not right after the filter's Confirm – the game may refuse it ("too frequently");
                 // maybe the list shows the new rank by itself meanwhile.
                 queryTooEarly(clock, pace.queryGapMs, "List still shows ${seen.distinct()}")?.let { return it }
                 // Nov 9: after Confirm the list sometimes still shows the old rank – refreshing helps.
-                phase = p.copy(refreshed = true)
+                phase = p.copy(refreshedOnce = true)
                 return tapOn(picture, GameButton.REFRESH, "list still shows ${seen.distinct()} – refresh", pace.afterRefreshMs)
             }
             // Nov 23 (review): opening the filter again only once a reload is allowed (its Confirm reloads the list) – and
@@ -3502,6 +3654,21 @@ class AuctionBot(
         // After the secondary password the Bid window is back → "Bid" once more.
         (phase as? Phase.Password)?.let { pw ->
             passwordWorked()
+            // Dec 3 (live test 1.70): the password came after "Buyout Price"; after "Verify" the game shows the Bid window
+            // again and nothing was bought (a buyout needs "Confirm" in the game's confirm window, which never came). Then
+            // "Buyout Price" may be tapped ONCE more – with all checks of [buyoutWindow] again (same price as the list, max,
+            // SG, budget, steady screenshot). Without "Verify" (should not happen): only wait for the window to close.
+            pw.buyout?.let { b ->
+                phase = if (pw.checkedAt != null && buyoutAfterPassword.add(b.goal.id)) {
+                    logger("Buyout ${b.goal.id}: secondary password accepted, the Bid window is back – checking the buyout once more")
+                    buyoutAttempted -= b.goal.id
+                    Phase.BidOpen(b.goal, current)
+                } else {
+                    b.copy(since = current, confirmedAt = null)
+                }
+            }
+        }
+        (phase as? Phase.Password)?.let { pw ->
             val goal = pw.goal
             val cur = picture.currentBidValue
             // Safety: if "Current Bid" is already at my bid, it went through with the password –
@@ -3675,9 +3842,12 @@ class AuctionBot(
                 closeWithoutBid(picture, p.goal, current, if (throttledSince(p.since)) "Bid refused: \"too frequently\"" else "Bid had no effect")
             }
             // Nov 22 (buyout): never tap Buyout (or Bid) again – if the window stays open, close it like after Bid.
-            is Phase.BuyoutTapped -> afterWindowTap(p.since, current, "Buyout tapped") {
+            // Dec 3: after "Confirm" in the buyout confirm window the Bid window can show for a moment – counted from Confirm;
+            // if it stays, the SG balance decides afterwards whether the buyout went through.
+            is Phase.BuyoutTapped -> afterWindowTap(p.confirmedAt ?: p.since, current, if (p.confirmedAt != null) "Buyout confirmed" else "Buyout tapped") {
                 logger("Bid window still open ${pace.windowClosedWaitMs / 1000} s after Buyout – closing, buyout probably did not go through")
                 closeWithoutBid(picture, p.goal, current, "Buyout had no effect", lockRow = false)
+                    .also { buyoutCheck = BuyoutCheck(p.goal, p.sgBefore, current) }
             }
             // Nov 11 (cause of the "+" tap): right after "Confirm" a screenshot often still shows the Bid window
             // – it is closing BY ITSELF. Earlier the bot tapped the X here; when the tap arrived, the
@@ -3717,7 +3887,7 @@ class AuctionBot(
         if (!buyoutOn || max == null) return release("buyout is switched off")
         if (!placeSteady) return Outcome.Wait("Bid window is opening – checking the buyout price on a steady screenshot", pace.steadyMs)
         val readValue = picture.buyoutPrice
-        val button = picture.button(GameButton.BUYOUT)
+        val button = picture.button(GameButton.BUYOUT_PRICE)
         // A message over the window ("Bid Failure", "-7" …): something is going on – not now.
         if (readValue != expected || button == null || picture.notice != null) {
             if (Duration.between(p.since, current).toMillis() < pace.currentBidWaitMs) {
@@ -3890,7 +4060,7 @@ class AuctionBot(
         if (!pace.bidThroughMessage || !placeSteady || m.likeTooOften || (m.short && m.likeLimit)) return null
         if (!goal.listPriceKnown) return null
         val g = bidButtonLearned ?: return null
-        val buyoutAmount = picture.button(GameButton.BUYOUT)
+        val buyoutAmount = picture.button(GameButton.BUYOUT_PRICE)
         val buyoutPresent = buyoutAmount != null && abs(buyoutAmount.x - g.x) <= 60 && (buyoutAmount.y - g.y) in BUYOUT_BELOW_BID_PX
         val bid = picture.button(GameButton.BID)
         val bidEdgePresent = bid != null && abs(bid.x - g.x) <= BUTTON_SPOT_PX && (bid.y - g.y) in -BUTTON_SPOT_PX..BID_EDGE_PX
@@ -4009,7 +4179,7 @@ class AuctionBot(
     }
 
     /**
-     * Nov 22 (buyout): after "Buyout Price" a confirmation window came – its flow is not known yet. Tap NOTHING; mark this
+     * Nov 22 (buyout): after "Buyout Price" a window came that the bot does not know and that stays. Tap NOTHING; mark this
      * screenshot as uncertain (the app saves it for the report) and stop at the next step.
      */
     private fun buyoutUnknown(picture: Screen): Outcome? {
@@ -4020,15 +4190,78 @@ class AuctionBot(
     }
 
     /**
+     * Dec 3 (live test 1.69): after "Buyout Price" the game asks "Starry Gems spent: N – Confirm purchasing directly?" with
+     * the same Cancel / Confirm buttons as the confirm window of a bid. "Confirm" is tapped only if
+     *  - the amount, when readable, is exactly the buyout price checked in the Bid window (otherwise: red X, no buyout),
+     *  - buyout is still switched on and the price is at most the rule's buyout maximum, SG and budget are enough,
+     *  - no unknown message lies over the window.
+     * If the amount is not readable, the price from the Bid window counts (checked there on a steady screenshot), but only on
+     * a steady screenshot of this window. Never "Cancel"; Confirm at most once – afterwards only waiting (stop after 20 s).
+     */
+    private fun buyoutConfirmWindow(picture: Screen, p: Phase.BuyoutTapped, current: Instant): Outcome {
+        val goal = p.goal
+        p.confirmedAt?.let { at ->
+            val ms = Duration.between(afterLoading(at), current).toMillis()
+            if (ms >= pace.windowStuckMs) {
+                logger("Buyout ${goal.id}: confirm window is still open ${ms / 1000} s after Confirm – stopping, tapping nothing more")
+                return finish(StopReason.WINDOW_STUCK)
+            }
+            if (ms < pace.windowClosedWaitMs || !placeSteady) {
+                return Outcome.Wait("Buyout confirmed – waiting until the window closes", pace.messageWaitMs)
+            }
+            // Still open after 10 s: close with the red X; the SG balance shows afterwards whether it went through.
+            buyoutCheck = BuyoutCheck(goal, p.sgBefore, current)
+            phase = Phase.Search
+            return confirmClose(picture, "buyout: still open after Confirm")
+        }
+        fun decline(why: String): Outcome {
+            logger("Buyout ${goal.id}: confirm window – $why, not confirming, closing with X")
+            phase = Phase.Search
+            return confirmClose(picture, "buyout: $why")
+        }
+        val price = goal.buyout ?: return decline("no buyout price")
+        val readValue = picture.confirmPrice
+        val max = goal.rule.buyoutMax
+        val sg = lastSg
+        when {
+            !buyoutOn || max == null -> return decline("buyout is switched off")
+            price > max -> return decline("$price SG above the maximum $max")
+            readValue != null && readValue != price -> {
+                // One more look on a steady screenshot (the window may still be opening), then close.
+                if (!placeSteady) return Outcome.Wait("Buyout confirm window shows $readValue SG – looking again on a steady screenshot", pace.steadyMs)
+                return decline("shows $readValue SG, the buyout price was $price SG")
+            }
+            sg == null -> return decline("SG balance not readable")
+            price > sg -> return decline("only $sg SG available")
+            budgetRemaining(sg)?.let { price > it } == true -> return decline("SG budget")
+        }
+        if (foreignInWindow(picture)) {
+            if (!foreignMessageStays(current)) {
+                return Outcome.Wait("Unknown message over the buyout confirm window – not tapping Confirm", pace.messageWaitMs)
+            }
+            return decline("an unknown message does not go away")
+        }
+        if (readValue == null && !placeSteady) {
+            return Outcome.Wait("Amount in the buyout confirm window not readable yet – looking again on a steady screenshot", pace.steadyMs)
+        }
+        val button = picture.button(GameButton.CONFIRM) ?: return Outcome.Unsure("Confirm button not found", pace.unknownMs)
+        if (readValue == null) logger("Buyout ${goal.id}: amount in the confirm window not readable – trusting the Bid window ($price SG)")
+        phase = p.copy(confirmedAt = current)
+        logger("Buyout: tapping \"Confirm\" for $price SG (${goal.id})")
+        return Outcome.Act(Action.Tap(button, "Confirm buyout $price SG (${goal.id})"), pace.afterConfirmMs)
+    }
+
+    /**
      * Nov 9 (field test 1.8): NEVER "Cancel" in the confirm window ("Decline after Bid does nothing there").
      * If the amount really does not fit, the red X at the top right closes the window (then the X of the Bid window).
      */
     private fun confirmWindowTap(picture: Screen, current: Instant): Outcome {
-        buyoutUnknown(picture)?.let { return it }
         (phase as? Phase.Password)?.let { pw ->
             passwordWorked()
             pw.goal?.let { phase = Phase.BidTapped(it, current) }
+            pw.buyout?.let { phase = it.copy(confirmedAt = null) }
         }
+        (phase as? Phase.BuyoutTapped)?.let { return buyoutConfirmWindow(picture, it, current) }
         // Just tapped "Confirm", the window is just not closed yet → wait, do NOT tap the X.
         // Nov 11 (review: slow network): wait long (see [Pace.windowClosedWaitMs]), stop after 20 s.
         (phase as? Phase.Confirmed)?.let { b ->
@@ -4231,7 +4464,6 @@ class AuctionBot(
     // ---------------- Secondary password (Nov 9) ----------------
 
     private fun secondaryPassword(picture: Screen, current: Instant): Outcome {
-        buyoutUnknown(picture)?.let { return it }
         if (!hasSecondaryPassword) {
             passwordMissing = true
             // Nov 11 (review): do not wait forever – stop after 5 minutes (lock phone, report).
@@ -4250,7 +4482,8 @@ class AuctionBot(
                     else -> null
                 }
                 input = null
-                phase = Phase.Password(goal, entered = true, checkedAt = null)
+                // Dec 3: after "Buyout Price" (29 Nov test: the game asks for the password there too) – remember the buyout.
+                phase = Phase.Password(goal, entered = true, checkedAt = null, buyout = phase as? Phase.BuyoutTapped)
                 val fieldRect = picture.button(GameButton.PASSWORD_FIELD) ?: return Outcome.Unsure("Password field not found", pace.unknownMs)
                 return Outcome.Act(Action.EnterPassword(fieldRect, "enter secondary password"), pace.afterInputMs)
             }
@@ -4459,11 +4692,11 @@ class AuctionBot(
      * null = nothing to do.
      */
     private fun refreshMyBids(picture: Screen, a: Cleanup, current: Instant): Outcome? {
-        if (a.refreshed || picture.button(GameButton.REFRESH) == null) return null
+        if (a.refreshedOnce || picture.button(GameButton.REFRESH) == null) return null
         val outdated = a.outbidAtStart.filter { it in a.withClock && it !in a.finished && bids.bidAmount(it)?.inList != false }
         if (outdated.isEmpty()) return null
         navigationTooEarly(current, "Refresh My Biddings")?.let { return it }
-        a.refreshed = true
+        a.refreshedOnce = true
         a.topChecked = false
         a.atEnd = false
         a.prior = null

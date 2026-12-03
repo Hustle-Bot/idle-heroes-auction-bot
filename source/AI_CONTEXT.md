@@ -73,9 +73,13 @@ All names, comments and texts in this repository are in English.
 
 1. **Never buy out unless buyout is enabled AND the price is within the rule's max buyout.** By default (switch off) the bot taps only
    "Bid", never "Buyout" / "Buyout Price". A buyout counts toward the SG budget. Names: switch `AuctionBot(buyoutOn = false)`,
-   per rule `SearchRule.buyoutMax`, button `GameButton.BUYOUT`, price `Screen.buyoutPrice`, stop `StopReason.BUYOUT_UNKNOWN`
-   (unknown window after "Buyout Price": tap nothing, stop). The button is tapped only if the Bid window shows the same buyout
-   price as the list, at most `buyoutMax`, and the yellow button is recognized on that same screenshot. With buyout on, the
+   per rule `SearchRule.buyoutMax`, button `GameButton.BUYOUT_PRICE`, price `Screen.buyoutPrice`, stop `StopReason.BUYOUT_UNKNOWN`
+   (unknown window after "Buyout Price" that stays: tap nothing, stop). The button is tapped only if the Bid window shows the
+   same buyout price as the list, at most `buyoutMax`, and the yellow button is recognized on that same screenshot. Dec 3
+   (real game): then comes "Starry Gems spent: N - Confirm purchasing directly?" (`Place.CONFIRM`, phase
+   `BuyoutTapped`): `AuctionBot.buyoutConfirmWindow` taps Confirm at most once (`confirmedAt`) if the amount, when
+   readable, equals the buyout price and max/SG/budget still fit, otherwise the red X (never Cancel); a secondary password
+   before it is `Phase.Password(buyout = ...)`. Whether it went through is decided by the SG drop (`checkBuyout`). With buyout on, the
    game's filter max is `max(maxPrice, buyoutMax)` (`AuctionBot.filterMax`) so every buyout candidate is listed; then the
    list may show rows above the rule's max, so the "filter guarantees the price" shortcut (`priceThroughFilter`) is off and
    every bid still needs a readable row price <= `maxPrice`.
@@ -209,8 +213,8 @@ App (Nov 22): the main screen (status line, START/STOP, rules with **Max buyout 
 `BotSettings.kt` (`powerSaving`, `buyout` -> `AuctionBot(buyoutOn = ...)`, `SearchRule.buyoutMax`, JSON keys `buyout` and `buyoutMax`). The overnight
 warnings before a start and the battery/temperature limits are `NightCheck.kt` (`warnings`, `BATTERY_MIN_PERCENT`,
 `COOL_C`); the pause/stop itself happens in `BotService.kt` (`StopReason.BATTERY_LOW`).
-Buyout (Nov 23): prepared but not offered in the public app until tested in the real game (`Variant.BUYOUT_APPROVED`
-= false in oss; `core/.../BuyoutApproval.kt` forces `buyoutOn = false` and strips `buyoutMax` from the run's rules).
+Buyout (Nov 23): a build offers it only with `Variant.BUYOUT_APPROVED` (Dec 3: true in oss too, after the real-game
+test); where false, `core/.../BuyoutApproval.kt` forces `buyoutOn = false` and strips `buyoutMax` from the run's rules.
 Privacy (Nov 23, round 3): saved screenshots are blacked out outside the game and under other windows
 (`GameInFront.blackOut`), taps under another window are skipped (`GameInFront.pointFree`), the window list is read right
 before every gesture (`BotService.frontNow`), window ids only in memory, log lines expire after 14 days

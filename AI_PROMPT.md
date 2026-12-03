@@ -84,8 +84,9 @@ Then help me step by step and in simple words:
 2. Help me check the downloaded APK (SHA-256 checksum and signing certificate, see source/SECURITY.md) before installing.
    If I cannot check it, tell me not to install it. Never tell me to turn off Play Protect.
 3. Walk me through installing it and switching on the accessibility service (GUIDE.md, section 1).
-4. Help me choose safe settings: rules (rank, min/max price), an SG budget, an end time (this version only bids; instant
-   buyout comes later, after testing) - and if a later version offers buyout, it stays off unless I understand the risk.
+4. Help me choose safe settings: rules (rank, min/max price), an SG budget, an end time. "Buyout (beta)" (instant
+   buyout, GUIDE.md section 7) stays off unless I understand the risk; if I want it, start with a low max buyout and a
+   small SG budget.
 5. If something goes wrong, help me read the log or a report (GUIDE.md, troubleshooting) - without asking for my
    secondary password and without posting screenshots publicly.
 6. If my phone's screen is not 2712 x 1220: at 2424 x 1080 (e.g. Pixel 10) or another 20:9 size 1080 pixels high it

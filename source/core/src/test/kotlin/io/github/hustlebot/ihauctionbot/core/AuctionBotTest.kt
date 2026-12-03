@@ -31,7 +31,10 @@ class GameFake(var current: Instant) : ScreenReader {
         var bought = false
     }
 
-    /** Nov 22 (buyout): what the game does after "Buyout Price". */
+    /**
+     * Nov 22 (buyout): what the game does after "Buyout Price". Dec 3 (live test): the real game shows CONFIRM –
+     * "Starry Gems spent: N – Confirm purchasing directly?" – and buys on Confirm. BUY = buys right away.
+     */
     enum class AfterBuyout { BUY, CONFIRM, NOTHING }
 
     val lists = HashMap<String, MutableList<SimRow>>()
@@ -151,6 +154,9 @@ class GameFake(var current: Instant) : ScreenReader {
     var passwordCorrect = true
     private var passwordOk = false
 
+    /** Dec 3: the game asks for the secondary password again every time (it never stays verified). */
+    var passwordForgotten = false
+
     var sg: Int? = 10_000
 
     /** Does the price go up while the Bid window opens (someone else bids)? */
@@ -180,13 +186,29 @@ class GameFake(var current: Instant) : ScreenReader {
 
     /** Is the "Buyout Price" button yellow (recognized) when the copy has a buyout? */
     var buyoutButtonYellow = true
-    var afterBuyout = AfterBuyout.BUY
+    var afterBuyout = AfterBuyout.CONFIRM
+
+    /** Dec 3: the amount the buyout confirm window shows (e.g. misread or not readable). */
+    var buyoutAmountShown: (Int) -> Int? = { it }
+
+    /** Dec 3: how often "Confirm" was tapped in the buyout confirm window. */
+    var buyoutConfirmed = 0
+
+    /** Dec 3: false = "Confirm" in the buyout confirm window does nothing (the window stays). */
+    var buyoutConfirmWorks = true
+    private var buyoutAfterPassword = false
+
+    /**
+     * Dec 3: after the secondary password that came after "Buyout Price": false = back to the Bid window, Buyout must be
+     * tapped again (live test 1.70); true = straight to the confirm window.
+     */
+    var buyoutPasswordThenConfirm = false
 
     /** Copies on which the bot tapped "Buyout Price" (in order). */
     val buyoutTapped = ArrayList<SimRow>()
     var bought = 0
 
-    /** Taps after the unknown confirmation window after Buyout appeared (must stay empty). */
+    /** Taps in the buyout confirm window other than "Confirm" (e.g. the red X). */
     val tapsAfterBuyout = ArrayList<Spot>()
     private var buyoutWindow = false
 
@@ -218,6 +240,8 @@ class GameFake(var current: Instant) : ScreenReader {
         val l = (lists[shownFilter] ?: emptyList()).filter { it.endAt.isAfter(current) && !it.bought && it.price in lo..hi }
         return when (sorting) {
             Sorting.RANK -> l.sortedBy { it.endAt } // Nov 9: ending soon at the top
+            // Dec 1: "Buyout Price ↑" – rows without buyout ("--") at the end
+            Sorting.BUYOUT -> l.sortedWith(compareBy({ it.buyoutAmount == null }, { it.buyoutAmount ?: 0 }))
             else -> l.sortedBy { it.price }
         }
     }
@@ -387,7 +411,10 @@ class GameFake(var current: Instant) : ScreenReader {
         )
         Place.SORT -> Screen(
             Place.SORT,
-            buttons = mapOf(GameButton.SORT_PRICE_ASC to Spot(1734, 381), GameButton.SORT_RANK_ASC to Spot(1734, 499)),
+            buttons = mapOf(
+                GameButton.SORT_PRICE_ASC to Spot(1734, 381), GameButton.SORT_RANK_ASC to Spot(1734, 499),
+                GameButton.SORT_BUYOUT_UP to Spot(1734, 615),
+            ),
         )
         Place.BID -> Screen(
             Place.BID, currentBidValue = currentBidDisplay(dialog!!.price),
@@ -400,10 +427,11 @@ class GameFake(var current: Instant) : ScreenReader {
             // Nov 23 (review round 3): the bid field – Current Bid + 1, nothing readable under a band (as on the real images).
             bidField = if (messageShort || toastUntil?.isAfter(current) == true) null else bidFieldDisplay(dialog!!.price + 1),
             buttons = mapOf(GameButton.BID to Spot(1641, 690), GameButton.CLOSE to Spot(2105, 108)) +
-                (if (dialog!!.buyoutAmount != null && buyoutButtonYellow) mapOf(GameButton.BUYOUT to BUYOUT_BUTTON) else emptyMap()),
+                (if (dialog!!.buyoutAmount != null && buyoutButtonYellow) mapOf(GameButton.BUYOUT_PRICE to BUYOUT_BUTTON) else emptyMap()),
         )
         Place.CONFIRM -> Screen(
-            Place.CONFIRM, confirmPrice = confirmDisplay(dialog!!.price + 1),
+            Place.CONFIRM,
+            confirmPrice = if (buyoutWindow) buyoutAmountShown(dialog!!.buyoutAmount!!) else confirmDisplay(dialog!!.price + 1),
             // Like the real window: Confirm and the red X (the bot deliberately does not know Cancel).
             buttons = mapOf(GameButton.CONFIRM to Spot(1528, 804), GameButton.CLOSE to Spot(1806, 301)),
         )
@@ -551,7 +579,7 @@ class GameFake(var current: Instant) : ScreenReader {
     private fun performTap(p: Spot) {
         val b = latest!!
         val button = b.buttons.entries.firstOrNull { it.value == p }?.key
-        if (buyoutWindow) tapsAfterBuyout += p
+        if (buyoutWindow && !(place == Place.CONFIRM && button == GameButton.CONFIRM)) tapsAfterBuyout += p
         // The purchase buttons ("+") are in the top bar. Only the X of a REALLY open Bid window is allowed there.
         if (p.y < 150 && !(place == Place.BID && button == GameButton.CLOSE)) topTapped += p
         if (place == Place.MARKET && movedInLastImage && b.rows.any { it.performTap == p }) tappedWhileSliding += p
@@ -595,6 +623,7 @@ class GameFake(var current: Instant) : ScreenReader {
                     when (button) {
                         GameButton.SORT_RANK_ASC -> sorting = Sorting.RANK
                         GameButton.SORT_PRICE_ASC -> sorting = Sorting.PRICE
+                        GameButton.SORT_BUYOUT_UP -> sorting = Sorting.BUYOUT
                         else -> Unit
                     }
                 }
@@ -618,7 +647,7 @@ class GameFake(var current: Instant) : ScreenReader {
                     messageShort = false
                     if (dialog in bidInsteadOfCross) oldBidRemaining = oldBidAfterClose
                 }
-                GameButton.BUYOUT -> {
+                GameButton.BUYOUT_PRICE -> {
                     val d = dialog!!
                     buyoutTapped += d
                     when (afterBuyout) {
@@ -628,7 +657,11 @@ class GameFake(var current: Instant) : ScreenReader {
                             bought++
                             place = bidOff
                         }
-                        AfterBuyout.CONFIRM -> {
+                        // 29 Nov test: without a verified secondary password the game asks for it first.
+                        AfterBuyout.CONFIRM -> if (passwordNeeded && !passwordOk) {
+                            buyoutAfterPassword = true
+                            place = Place.SECONDARY_PASSWORD
+                        } else {
                             buyoutWindow = true
                             place = Place.CONFIRM
                         }
@@ -653,18 +686,42 @@ class GameFake(var current: Instant) : ScreenReader {
                 tapsInForeign += p
             }
             Place.SECONDARY_PASSWORD -> if (button == GameButton.PASSWORD_OK && passwordCorrect) {
-                passwordOk = true
+                passwordOk = !passwordForgotten
                 if (messageAfterVerifyMs > 0) toastUntil = current.plusMillis(messageAfterVerifyMs)
-                if (passwordThenList) placeBid() else place = Place.BID
+                when {
+                    buyoutAfterPassword -> {
+                        buyoutAfterPassword = false
+                        if (buyoutPasswordThenConfirm) {
+                            buyoutWindow = true
+                            place = Place.CONFIRM
+                        } else {
+                            place = Place.BID
+                        }
+                    }
+                    passwordThenList -> placeBid()
+                    else -> place = Place.BID
+                }
             }
             Place.CONFIRM -> when (button) {
-                GameButton.CONFIRM -> if (confirmDelayMs > 0) {
+                GameButton.CONFIRM -> if (buyoutWindow) {
+                    val d = dialog!!
+                    buyoutConfirmed++
+                    if (!buyoutConfirmWorks) return
+                    buyoutWindow = false
+                    sg = sg?.minus(d.buyoutAmount!!)
+                    d.bought = true
+                    bought++
+                    place = bidOff
+                } else if (confirmDelayMs > 0) {
                     if (confirmedUntil == null) confirmedUntil = current.plusMillis(confirmDelayMs)
                 } else {
                     placeBid()
                     closingRest = bidWindowAfterConfirmImages
                 }
-                GameButton.CLOSE -> if (!confirmXStuck) place = Place.BID
+                GameButton.CLOSE -> if (!confirmXStuck) {
+                    buyoutWindow = false
+                    place = Place.BID
+                }
                 else -> Unit
             }
             Place.MY_BIDS -> when {
@@ -1324,6 +1381,33 @@ class AuctionBotTest {
         assertEquals("close Bid window (Bid had no effect)", game.handledActions.last())
         assertTrue(log.any { it.contains("still open") })
         assertEquals(0, bot.bids.placedBids)
+        assertTrue(game.bidPrices.isEmpty())
+    }
+
+    /**
+     * Dec 3 (long runs, rate limit / pop-ups): "Bid" has no effect and while the bot waits for the window, a pop-up covers
+     * the game for 15 s. That time does not count as "window does not close" (like a loading screen): afterwards the window
+     * is closed as usual – before, the bot stopped with "A window did not close".
+     */
+    @Test
+    fun `Bid tap does nothing, a pop-up for 15 s while waiting - no stop, the window is closed afterwards`() {
+        val game = GameFake(start)
+        game.withConfirm = false
+        game.bidHasNoEffect = true
+        game.row("C-", 15, 200, 1, 2, 3)
+        var popupFrom: Instant? = null
+        val log = ArrayList<String>()
+        val reader = ScreenReader {
+            val fromPos = popupFrom
+            if (fromPos != null && !game.current.isBefore(fromPos) && game.current.isBefore(fromPos.plusSeconds(15))) Screen.UNKNOWN else game.readScreen()
+        }
+        val bot = AuctionBot(listOf(cMinus), StopCondition(), reader, logger = { log += it })
+        val e = runSteps(bot, game, 200, perStep = { _, _, x ->
+            if (popupFrom == null && x is Outcome.Act && x.botAction.reason.startsWith("Bid for ")) popupFrom = game.current.plusSeconds(5)
+        }) { game.handledActions.lastOrNull()?.startsWith("close Bid window") == true }
+        assertTrue(e !is Outcome.Done, log.takeLast(10).toString())
+        assertTrue(popupFrom != null)
+        assertEquals("close Bid window (Bid had no effect)", game.handledActions.last(), log.takeLast(10).toString())
         assertTrue(game.bidPrices.isEmpty())
     }
 

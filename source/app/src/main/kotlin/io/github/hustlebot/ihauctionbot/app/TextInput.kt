@@ -243,7 +243,9 @@ class TextInput(
         }
         val fieldRect = find(password, tapped)
         if (fieldRect == null) {
-            if (round < 3) {
+            // Dec 1 (BlueStacks test): the game's input field for the secondary password came about 1.3 s after the tap –
+            // the bot had given up at the same moment (3 retries, ~1.4 s) and stopped the run. Now up to ~3 s.
+            if (round < SEARCH_ROUNDS) {
                 main.postDelayed({ attempt(text, verify, password, stillAllowed, tapped, round + 1, finished) }, 300)
             } else {
                 BotState.log(whyNone ?: "No input field of Idle Heroes found – text input does not work here")
@@ -287,9 +289,11 @@ class TextInput(
         val gameWindow = runCatching { service.windows }.getOrNull().orEmpty()
             .filter { isGameWindow(it.id) }
             .sortedByDescending { it.isFocused }
-        val roots = gameWindow.mapNotNull { w -> runCatching { w.root }.getOrNull() }.filter { fromGame(it) }
+        // Dec 1 (BlueStacks test): the service only gets window events, so cached nodes can show an old focus (the log
+        // said "another field still has the focus" while the cursor blinked in the password field) – read them fresh.
+        val roots = gameWindow.mapNotNull { w -> runCatching { w.root }.getOrNull()?.also { refreshed(it) } }.filter { fromGame(it) }
         val focus = roots.firstNotNullOfOrNull { w ->
-            runCatching { w.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull()?.takeIf { it.isEditable && fromGame(it) }
+            runCatching { w.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull()?.also { refreshed(it) }?.takeIf { it.isEditable && fromGame(it) }
         }
         val fields = ArrayList<AccessibilityNodeInfo>()
         focus?.let { fields += it }
@@ -298,6 +302,7 @@ class TextInput(
             var n = 0
             while (waitQueue.isNotEmpty() && n < 500) {
                 val k = waitQueue.removeFirst()
+                refreshed(k)
                 n++
                 if (allowed(k) && fields.none { it == k }) fields += k
                 for (i in 0 until k.childCount) k.getChild(i)?.let { waitQueue.add(it) }
@@ -309,6 +314,9 @@ class TextInput(
         // if the game reports it somewhere other than the tap (e.g. because the view slides up for the keyboard). Otherwise
         // the bot would stop at every password window. (Only fields of the game, focused or password fields – see above.)
         if (password && matching.size == 1) return matching[0]
+        // Dec 1 (BlueStacks test): next to the password field the game has a hidden full-width input field at the top that may hold
+        // the focus. Exactly one real password field of the game = the right one for the password.
+        if (password) matching.filter { it.isPassword }.singleOrNull()?.let { return it }
         if (tapped != null) {
             val withSize = matching.mapNotNull { k ->
                 val r = Rect()
@@ -335,6 +343,11 @@ class TextInput(
             ?: matching.firstOrNull { !password || it.isPassword }
     }
 
+    /** Re-reads the node from the game (not from the cache) – focus, password flag and position as they are now. */
+    private fun refreshed(k: AccessibilityNodeInfo) {
+        runCatching { k.refresh() }
+    }
+
     /** Distance (pixels) from [p] to the rectangle [r] – 0 if [p] is inside. */
     private fun distance(r: Rect, p: Spot): Int {
         val dx = maxOf(r.left - p.x, 0, p.x - r.right)
@@ -345,6 +358,9 @@ class TextInput(
     private companion object {
         /** The tap may be this far (pixels) from the field. Min and max price are ~400 px apart. */
         const val NEAR_PX = 120
+
+        /** Dec 1: retries (300 ms apart, after 450 ms) while the game's input field has not appeared yet – about 3 s. */
+        const val SEARCH_ROUNDS = 9
 
         /** Smaller than this, a field has no "real" size (some games use an invisible input field). */
         const val MIN_WIDTH_PX = 20

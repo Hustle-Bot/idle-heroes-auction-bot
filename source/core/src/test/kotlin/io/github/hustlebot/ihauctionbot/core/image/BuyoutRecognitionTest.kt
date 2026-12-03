@@ -33,8 +33,8 @@ class BuyoutRecognitionTest {
         val b = Recognizer.recognize(TestImages.loadImage("bid-window"))
         assertEquals(Place.BID, b.place)
         assertEquals(28, b.buyoutPrice)
-        assertNotNull(b.button(GameButton.BUYOUT), "Buyout button")
-        val button = b.button(GameButton.BUYOUT)!!
+        assertNotNull(b.button(GameButton.BUYOUT_PRICE), "Buyout button")
+        val button = b.button(GameButton.BUYOUT_PRICE)!!
         assertEquals(1641, button.x)
         assertTrue(button.y in 900..970, "Buyout button y=${button.y}")
         val bid = b.button(GameButton.BID)!!
@@ -48,7 +48,7 @@ class BuyoutRecognitionTest {
         for (name in listOf("bid-window-b-without-buyout-1", "bid-window-b-without-buyout-2", "bid-window-b-without-buyout-3")) {
             val b = Recognizer.recognize(TestImages.loadImage(name))
             assertEquals(Place.BID, b.place, name)
-            assertNull(b.button(GameButton.BUYOUT), "$name: gray button is not offered")
+            assertNull(b.button(GameButton.BUYOUT_PRICE), "$name: gray button is not offered")
             assertNull(b.buyoutPrice, "$name: \"--\" is not a price")
             assertNotNull(b.button(GameButton.BID), name)
         }
@@ -58,12 +58,12 @@ class BuyoutRecognitionTest {
     fun `only Bid windows offer a Buyout button`() {
         for (name in listOf("market-c-minus", "confirm-17", "filter-window", "my-bids-43", "loading", "sort-window")) {
             val b = Recognizer.recognize(TestImages.loadImage(name))
-            assertNull(b.button(GameButton.BUYOUT), name)
+            assertNull(b.button(GameButton.BUYOUT_PRICE), name)
         }
         // The "-7" screenshot is a Bid window of a copy WITH buyout: the button is yellow there (the toast lies over Bid).
         val limit = Recognizer.recognize(TestImages.loadImage("limit-50-status-7"))
         assertEquals(Place.BID, limit.place)
-        assertNotNull(limit.button(GameButton.BUYOUT))
+        assertNotNull(limit.button(GameButton.BUYOUT_PRICE))
     }
 
     // ---------- Nov 22: recognition + bot together on the real Bid windows ----------

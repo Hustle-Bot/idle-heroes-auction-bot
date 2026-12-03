@@ -26,11 +26,17 @@ data class SearchRule(
      * this rule). Only works when buyout is switched on for the bot ([AuctionBot] `buyoutOn`). Counts toward the SG budget.
      */
     val buyoutMax: Int? = null,
+    /**
+     * Dec 1 (owner: "buy out for at most 1 SG above the normal price"): only buy out when the "Buyout Price" is at most this
+     * many SG above the price shown in the row (the current bid) – e.g. 1: price 20, buyout 21 → buy out; buyout 22 → bid
+     * instead. null = no such limit (only [buyoutMax]). [buyoutMax] still applies on top.
+     */
+    val buyoutAboveBid: Int? = null,
 ) {
     /** Filled in sensibly? (copy chosen, prices not negative, min price ≤ max price, remaining time > 0, buyout > 0) */
     val valid: Boolean
         get() = copyTier.isNotBlank() && minPrice >= 0 && maxPrice >= minPrice && (maxTimeLeftMin == null || maxTimeLeftMin > 0) &&
-            (buyoutMax == null || buyoutMax > 0)
+            (buyoutMax == null || buyoutMax > 0) && (buyoutAboveBid == null || buyoutAboveBid >= 0)
 
     /** Does the auction end soon enough? If the remaining time is unreadable and a limit is set, the bot does not bid. */
     fun timeFits(timeLeftSec: Int?): Boolean =
@@ -45,11 +51,19 @@ data class SearchRule(
     /** Is the shown price (Bidding Price) inside the filter range (limits included)? */
     fun allowed(shownPrice: Double): Boolean = shownPrice >= minPrice && shownPrice <= maxPrice
 
+    /**
+     * Dec 1: is this buyout price OK next to the price shown in the row? Without [buyoutAboveBid] always; with it only when
+     * the row price is readable and the buyout is at most that much above it.
+     */
+    fun buyoutCloseEnough(buyoutPrice: Int, shownPrice: Int?): Boolean =
+        buyoutAboveBid == null || (shownPrice != null && buyoutPrice <= shownPrice + buyoutAboveBid)
+
     /** Is a bid (= shown price + 1) OK? For the Bid and confirm windows. */
     fun bidAllowed(bidAmount: Int): Boolean = bidAmount >= minPrice + BID_STEP && bidAmount <= highestBid
 
     override fun toString(): String = "$copyTier: filter $minPrice–$maxPrice, bid at most $highestBid SG" +
         (maxTimeLeftMin?.let { " · only last $it min" } ?: "") +
         (buyoutMax?.let { " · buyout up to $it SG" } ?: "") +
+        (buyoutAboveBid?.let { " (at most $it above the bid)" } ?: "") +
         if (active) "" else " (off)"
 }

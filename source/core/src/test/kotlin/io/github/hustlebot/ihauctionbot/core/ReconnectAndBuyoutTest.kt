@@ -1,6 +1,7 @@
 package io.github.hustlebot.ihauctionbot.core
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -250,21 +251,121 @@ class ReconnectAndBuyoutTest {
         }
     }
 
+    /**
+     * Dec 3 (live test 1.69): after "Buyout Price" the real game asks "Starry Gems spent: 22 – Confirm purchasing directly?"
+     * (same buttons as the confirm window of a bid). Confirm exactly once, nothing else; then it counts as bought.
+     */
     @Test
-    fun `buyout - unknown confirmation window afterwards, taps nothing, keeps the screenshot, stops with its own reason`() {
+    fun `buyout - the game's confirm window - Confirm once, nothing else tapped, counts as bought`() {
         val game = GameFake(start)
         game.sg = 1000
         game.afterBuyout = GameFake.AfterBuyout.CONFIRM
         game.row("C-", 15, 100, 1, 1, 1, buyoutAmount = 28)
-        val results = ArrayList<Outcome>()
-        val bot = AuctionBot(listOf(cBuyout), StopCondition(), game, buyoutOn = true)
-        val e = runSteps(bot, game, 100, results)
-        assertEquals(Outcome.Done(StopReason.BUYOUT_UNKNOWN), e)
+        val log = ArrayList<String>()
+        val bot = AuctionBot(listOf(cBuyout), StopCondition(), game, logger = { log += it }, buyoutOn = true)
+        runSteps(bot, game, 150) { bot.buyoutBought >= 1 }
         assertEquals(1, game.buyoutTapped.size)
+        assertEquals(1, game.buyoutConfirmed)
         assertTrue(game.tapsAfterBuyout.isEmpty(), "${game.tapsAfterBuyout}")
-        // The screenshot of the window is marked as uncertain (the app saves it for the report) right before the stop.
-        assertTrue(results[results.size - 2] is Outcome.Unsure, "${results.takeLast(3)}")
-        assertTrue(StopReason.BUYOUT_UNKNOWN.locks)
+        assertEquals(972, game.sg)
+        assertEquals(1, bot.buyoutBought, log.takeLast(10).toString())
+        assertTrue(game.handledActions.any { it == "Confirm buyout 28 SG (1-1-1)" }, "${game.handledActions}")
+        assertTrue(game.bidPrices.isEmpty(), "no bid on it")
+        // The bot goes on afterwards (no stop).
+        val e = runSteps(bot, game, 50)
+        assertTrue(e !is Outcome.Done, "$e")
+    }
+
+    @Test
+    fun `buyout - confirm window shows another amount - closed with the red X, nothing bought, never Cancel`() {
+        for (fall in listOf("more", "less")) {
+            val game = GameFake(start)
+            game.sg = 1000
+            game.row("C-", 15, 3000, 1, 1, 1, buyoutAmount = 28) // too long for a bid
+            game.buyoutAmountShown = if (fall == "more") { p -> p + 3 } else { p -> p - 6 }
+            val log = ArrayList<String>()
+            val bot = AuctionBot(listOf(cBuyout), StopCondition(), game, logger = { log += it }, buyoutOn = true)
+            runSteps(bot, game, 300)
+            assertEquals(1, game.buyoutTapped.size, fall)
+            assertEquals(0, game.buyoutConfirmed, "$fall: ${log.takeLast(10)}")
+            assertEquals(0, game.bought)
+            assertEquals(1000, game.sg)
+            assertEquals(0, bot.buyoutBought)
+            assertTrue(game.handledActions.any { it.startsWith("close confirm window with X (buyout: shows") }, "$fall: ${game.handledActions}")
+            assertTrue(log.any { it.startsWith("Buyout 1-1-1: confirm window – shows") }, "$fall: $log")
+        }
+    }
+
+    @Test
+    fun `buyout - confirm amount not readable - confirmed on a steady screenshot with the price from the Bid window`() {
+        val game = GameFake(start)
+        game.sg = 1000
+        game.row("C-", 15, 100, 1, 1, 1, buyoutAmount = 28)
+        game.buyoutAmountShown = { null }
+        val log = ArrayList<String>()
+        val bot = AuctionBot(listOf(cBuyout), StopCondition(), game, logger = { log += it }, buyoutOn = true)
+        runSteps(bot, game, 150) { bot.buyoutBought >= 1 }
+        assertEquals(1, game.buyoutConfirmed)
+        assertEquals(1, bot.buyoutBought)
+        assertTrue(log.any { it.contains("not readable – trusting the Bid window (28 SG)") }, "$log")
+    }
+
+    /**
+     * Dec 3 (live test 1.70): without a verified secondary password the game asks for it after "Buyout Price"; after
+     * "Verify" it shows the Bid window again (nothing bought) – the bot taps "Buyout Price" once more, then Confirm.
+     * (Variant: straight to the confirm window after "Verify".)
+     */
+    @Test
+    fun `buyout - secondary password first - Verify, Buyout once more (or straight Confirm), bought once`() {
+        for (direkt in listOf(false, true)) {
+            val game = GameFake(start)
+            game.sg = 1000
+            game.passwordNeeded = true
+            game.buyoutPasswordThenConfirm = direkt
+            game.row("C-", 15, 100, 1, 1, 1, buyoutAmount = 28)
+            val log = ArrayList<String>()
+            val bot = AuctionBot(listOf(cBuyout), StopCondition(), game, logger = { log += it }, buyoutOn = true, hasSecondaryPassword = true)
+            runSteps(bot, game, 200) { bot.buyoutBought >= 1 }
+            assertTrue(game.handledActions.contains("enter secondary password"))
+            assertTrue(game.handledActions.contains("Verify"))
+            assertEquals(if (direkt) 1 else 2, game.buyoutTapped.size, "direct=$direkt: ${log.takeLast(12)}")
+            assertEquals(1, game.buyoutConfirmed)
+            assertEquals(1, game.bought)
+            assertEquals(972, game.sg)
+            assertEquals(1, bot.buyoutBought, log.takeLast(12).toString())
+            assertTrue(game.bidPrices.isEmpty())
+        }
+    }
+
+    @Test
+    fun `buyout - the password comes again and again - Buyout at most twice for that copy, never a loop`() {
+        val game = GameFake(start)
+        game.sg = 1000
+        game.passwordNeeded = true
+        game.passwordForgotten = true // the game asks again every time
+        game.row("C-", 15, 3000, 1, 1, 1, buyoutAmount = 28)
+        val log = ArrayList<String>()
+        val bot = AuctionBot(listOf(cBuyout), StopCondition(), game, logger = { log += it }, buyoutOn = true, hasSecondaryPassword = true)
+        runSteps(bot, game, 600)
+        assertTrue(game.buyoutTapped.size <= 2, "${game.buyoutTapped.size}: ${log.takeLast(12)}")
+        assertEquals(0, game.buyoutConfirmed)
+        assertEquals(0, game.bought)
+    }
+
+    @Test
+    fun `buyout - Confirm has no effect - never tapped twice, closed with X after waiting, not counted`() {
+        val game = GameFake(start)
+        game.sg = 1000
+        game.buyoutConfirmWorks = false
+        game.row("C-", 15, 3000, 1, 1, 1, buyoutAmount = 28)
+        val log = ArrayList<String>()
+        val bot = AuctionBot(listOf(cBuyout), StopCondition(), game, logger = { log += it }, buyoutOn = true)
+        runSteps(bot, game, 400)
+        assertEquals(1, game.buyoutTapped.size)
+        assertEquals(1, game.buyoutConfirmed, log.takeLast(12).toString())
+        assertTrue(game.handledActions.any { it.startsWith("close confirm window with X (buyout: still open after Confirm") }, "${game.handledActions}")
+        assertEquals(0, bot.buyoutBought)
+        assertTrue(log.any { it.contains("did not go through") }, "$log")
     }
 
     @Test
@@ -310,6 +411,132 @@ class ReconnectAndBuyoutTest {
         runSteps(bot, game, 100)
         assertEquals(0, bot.buyoutBought)
         assertTrue(log.any { it.contains("did not go through") }, "$log")
+    }
+
+    /**
+     * Dec 1 (owner: "buyouts as fast as possible, but smooth"): a rule whose max price is below the game's lowest price only
+     * buys out – list sorted by "Buyout Price ↑", the cheapest first, never a bid (not even on copies ending soon), no
+     * paging past a row above the maximum, and a refresh at the shortest allowed gap (5 s) instead of growing pauses.
+     */
+    @Test
+    fun `buyout only - sorts by Buyout Price, buys the cheapest first, never bids, refreshes every 5 s instead of paging`() {
+        val game = GameFake(start)
+        game.sg = 1000
+        // Copies ending soon at 12 SG: a normal rule would bid on them – this one must not.
+        repeat(12) { game.row("C-", 12, 60L + it * 10, 1, 1, it + 1, buyoutAmount = 40 + it) }
+        val billig1 = game.row("C-", 19, 140_000, 2, 2, 1, buyoutAmount = 21)
+        val billig2 = game.row("C-", 19, 140_100, 2, 2, 2, buyoutAmount = 22)
+        game.row("C-", 19, 140_200, 2, 2, 3, buyoutAmount = 26) // above the maximum
+        val buyoutOnly = SearchRule("C-", 1, 1, buyoutMax = 25)
+        val log = ArrayList<String>()
+        val bot = AuctionBot(listOf(buyoutOnly), StopCondition(), game, logger = { log += it }, buyoutOn = true)
+        runSteps(bot, game, 400) { game.bought >= 2 }
+        assertEquals(Sorting.BUYOUT, game.sorting, log.takeLast(10).toString())
+        assertEquals(listOf(billig1, billig2), game.buyoutTapped, "cheapest first")
+        assertEquals("25", game.filterMax, "filter max = buyout maximum")
+        assertTrue(game.bidPrices.isEmpty(), "never bids: ${game.bidPrices}")
+
+        // Nothing left at 25 SG or less: no copy opened, no bid, a refresh about every 5 s (not slower, not faster).
+        val opened = game.opened.size
+        val results = ArrayList<Outcome>()
+        val t0 = game.current
+        runSteps(bot, game, 3000, results) { Duration.between(t0, game.current).seconds >= 60 }
+        val refresh = results.count { it is Outcome.Act && it.botAction.reason.contains("refresh") }
+        assertTrue(refresh in 10..13, "refreshes in 60 s: $refresh")
+        assertEquals(2, game.bought)
+        assertEquals(opened, game.opened.size, "no further copy opened: ${game.opened.drop(opened)}")
+        assertTrue(game.bidPrices.isEmpty(), "never bids: ${game.bidPrices}")
+        assertTrue(results.none { it is Outcome.Act && it.botAction is Action.Swipe }, "no paging past dearer rows")
+
+        // A new cheap copy appears: bought at once after the next refresh.
+        val newOne = game.row("C-", 19, 140_300, 2, 2, 4, buyoutAmount = 23)
+        val t1 = game.current
+        runSteps(bot, game, 400) { game.bought >= 3 }
+        assertEquals(newOne, game.buyoutTapped.last())
+        assertTrue(Duration.between(t1, game.current).seconds <= 15, "bought within ${Duration.between(t1, game.current).seconds} s")
+    }
+
+    /**
+     * Dec 1 (owner: "buy out for at most 1 SG above the normal price"): with [SearchRule.buyoutAboveBid] = 1 a copy is only
+     * bought out when its buyout is at most 1 SG above the price in the row – otherwise the bot bids on it as usual.
+     */
+    @Test
+    fun `buyout at most 1 SG above the bid - otherwise the bot bids`() {
+        val rule = SearchRule("C-", 10, 24, maxTimeLeftMin = 5, buyoutMax = 25, buyoutAboveBid = 1)
+        assertTrue(rule.buyoutCloseEnough(21, 20))
+        assertTrue(rule.buyoutCloseEnough(20, 20))
+        assertFalse(rule.buyoutCloseEnough(22, 20))
+        assertFalse(rule.buyoutCloseEnough(21, null), "row price unreadable: no buyout")
+        assertTrue(SearchRule("C-", 10, 24, buyoutMax = 25).buyoutCloseEnough(25, null), "without the limit as before")
+        assertTrue(rule.copy(buyoutAboveBid = 0).valid)
+        assertFalse(rule.copy(buyoutAboveBid = -1).valid)
+
+        val game = GameFake(start)
+        game.sg = 1000
+        val nah = game.row("C-", 20, 100, 1, 1, 1, buyoutAmount = 21)
+        val weit = game.row("C-", 15, 110, 1, 1, 2, buyoutAmount = 25)
+        val log = ArrayList<String>()
+        val bot = AuctionBot(listOf(rule), StopCondition(), game, logger = { log += it }, buyoutOn = true)
+        runSteps(bot, game, 300) { game.bought >= 1 && game.bidPrices.isNotEmpty() }
+        assertEquals(listOf(nah), game.buyoutTapped, log.takeLast(10).toString())
+        assertEquals(listOf(16), game.bidPrices, "the copy with a buyout 10 above the price is bid on")
+        runSteps(bot, game, 200)
+        assertTrue(weit !in game.buyoutTapped, "never bought out: ${game.buyoutTapped}")
+        assertTrue(game.bidPrices.all { it <= rule.highestBid }, "${game.bidPrices}")
+    }
+
+    /** Dec 2 (live test): one log line per bid with the times "Bid" → confirm window → "Confirm". */
+    @Test
+    fun `timing line per bid - Bid, confirm window, Confirm`() {
+        val game = GameFake(start)
+        game.sg = 1000
+        game.row("C-", 15, 100, 1, 1, 1)
+        val log = ArrayList<String>()
+        val bot = AuctionBot(listOf(SearchRule("C-", 10, 20, maxTimeLeftMin = 5)), StopCondition(), game, logger = { log += it })
+        runSteps(bot, game, 200) { game.bidPrices.isNotEmpty() }
+        runSteps(bot, game, 5)
+        val row = log.firstOrNull { it.startsWith("⏱ Bid → confirm window ") }
+        assertTrue(row != null && Regex("""confirm window \d+,\d s → Confirm \d+,\d s""").containsMatchIn(row), log.takeLast(15).toString())
+    }
+
+    /**
+     * Dec 2/3 (live test 1.68, app log "waited: CONFIRM: Screenshot still shows the state before the last tap"): two copies
+     * at the same price have the same Bid window and the same confirm window – the next bid's windows counted as the old
+     * ones of the previous bid for 8 s. Two bids in a row: the second bid is as quick as the first, without those waits.
+     */
+    @Test
+    fun `two bids in a row - the second copy's windows are not taken for the old ones`() {
+        val game = GameFake(start)
+        game.sg = 1000
+        game.row("C-", 15, 100, 1, 1, 1)
+        game.row("C-", 15, 110, 1, 1, 2)
+        game.confirmDisplay = { null } // like on BlueStacks: the amount in the confirm window is not readable
+        val log = ArrayList<String>()
+        val bot = AuctionBot(listOf(SearchRule("C-", 10, 20, maxTimeLeftMin = 5)), StopCondition(), game, logger = { log += it })
+        runSteps(bot, game, 400) { game.bidPrices.size >= 2 }
+        runSteps(bot, game, 5)
+        assertEquals(listOf(16, 16), game.bidPrices, log.takeLast(20).toString())
+        val times = log.filter { it.startsWith("⏱ Bid → confirm window ") }
+        assertEquals(2, times.size, log.takeLast(20).toString())
+        // The fake game is much faster than the real one: a short wait (screenshots in transit) may remain.
+        val confirmSek = Regex("""→ Confirm (\d+),(\d+) s""").find(times[1])!!.groupValues.let { it[1].toInt() + it[2].toInt() / 10.0 }
+        assertTrue(confirmSek < 1.0, times[1])
+        val sec = log.filter { it.startsWith("Bid placed: ") }.map { z ->
+            Regex("""⏱ (\d+),(\d+) s""").find(z)!!.groupValues.let { it[1].toInt() + it[2].toInt() / 10.0 }
+        }
+        assertEquals(2, sec.size, log.takeLast(20).toString())
+        assertTrue(sec[1] <= 2.5, "second bid took ${sec[1]} s: " + log.takeLast(20))
+    }
+
+    /** Dec 1: a buyout rule that can also bid (max price 10 or more) keeps "Awakened Tier ↑" as before. */
+    @Test
+    fun `buyout with bidding - sort order stays Awakened Tier`() {
+        val game = GameFake(start)
+        game.sg = 1000
+        game.row("C-", 15, 100, 1, 1, 1, buyoutAmount = 28)
+        val bot = AuctionBot(listOf(cBuyout), StopCondition(), game, buyoutOn = true)
+        runSteps(bot, game, 120) { game.bought >= 1 }
+        assertEquals(Sorting.RANK, game.sorting)
     }
 
     @Test

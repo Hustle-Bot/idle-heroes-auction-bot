@@ -20,7 +20,7 @@ computer, see below). The public build has **no internet permission at all**.
 >   banned or penalised**, and you could lose items, currency and progress.
 > - **Use it at your own risk.** The software is provided "as is", **without any warranty** (see [LICENSE](LICENSE)).
 >   The authors are not responsible for lost accounts, lost in-game currency, or anything else.
-> - The bot spends **Starry Gems (SG)**, the auction-house currency, when it bids. SG can come from purchases with real
+> - The bot spends **Starry Gems (SG)**, the auction-house currency, when it bids or buys out. SG can come from purchases with real
 >   money, so treat the **SG budget** as a spending limit (new installs start with 500 SG) and test with a small goal first.
 > - **Under 18?** Only with a parent's or guardian's OK.
 > - If you are not sure, **do not use it** on an account you care about.

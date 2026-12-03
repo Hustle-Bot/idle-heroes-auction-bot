@@ -43,7 +43,7 @@ class GameReader : ScreenReader {
     /**
      * Review (privacy): number of the screenshot in [picture] – and of the screenshot [mostRecent] and [seen] come from.
      * If the bot does not read a screenshot at all (e.g. stop time reached), [mostRecent]/[seen] still belong to the one
-     * before; then the new screenshot must not be saved with their permission (see [fresh]).
+     * before; then the new screenshot must not be saved with their permission (see [refreshed]).
      */
     @Volatile var imageNum: Long = 0
         private set
@@ -57,7 +57,7 @@ class GameReader : ScreenReader {
     }
 
     /** Does [mostRecent] come from the screenshot with number [num]? */
-    fun fresh(num: Long): Boolean = num >= 0 && lastNumber == num
+    fun refreshed(num: Long): Boolean = num >= 0 && lastNumber == num
 
     /** What was recognised last (for the log and the display). */
     @Volatile var mostRecent: Screen? = null

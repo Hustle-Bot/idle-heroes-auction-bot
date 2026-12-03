@@ -120,6 +120,17 @@ class RecognizerTest {
             assertEquals(Sorting.RANK, Recognizer.recognize(TestImages.loadImage(n)).sorting, "$n: Awakened Tier")
         }
         assertEquals(Sorting.PRICE, Recognizer.recognize(TestImages.loadImage("market-unsorted")).sorting, "market-unsorted: Price")
+        // Dec 1: "Buyout Price ↑" (two lines like "Awakened Tier ↑", but no letters at the top left) – BlueStacks on the PC,
+        // C- copies, every row Bidding Price 19 / Buyout Price 21.
+        val s = Recognizer.recognize(TestImages.loadImage("market-buyout-sorted"))
+        assertEquals(Sorting.BUYOUT, s.sorting, "market-buyout-sorted: Buyout Price")
+        assertEquals(Place.MARKET, s.place)
+        assertTrue(s.rows.size >= 4, "rows: ${s.rows.size}")
+        for (z in s.rows.filter { !it.covered }) {
+            assertEquals(19, z.price, "row ${z.topY}: Bidding Price")
+            assertEquals(21, z.buyoutPrice, "row ${z.topY}: Buyout Price")
+        }
+        assertNotNull(Recognizer.recognize(TestImages.loadImage("sort-window")).button(GameButton.SORT_BUYOUT_UP))
     }
 
     @Test

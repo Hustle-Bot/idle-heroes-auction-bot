@@ -29,11 +29,11 @@ object Variant {
     // ---------------- Buyout ----------------
 
     /**
-     * Nov 23: buying out has not been tested in the real game yet – this app does not offer it. No "Buyout (beta)" switch,
-     * no "Max buyout (SG)" field, the bot never buys out (even if saved or restored settings say so). Saved max buyouts
-     * stay in the settings untouched.
+     * Nov 23: buying out was not offered while it was untested. Dec 3: tested in the real game (the game's "Confirm
+     * purchasing directly?" window is confirmed) – this app offers it too: the "Buyout (beta)" switch (off by default) and
+     * the rules' "Max buyout (SG)" field. The bot only buys out when the player switched it on and a rule has a max buyout.
      */
-    const val BUYOUT_APPROVED = false
+    const val BUYOUT_APPROVED = true
 
     // ---------------- Battery ----------------
 

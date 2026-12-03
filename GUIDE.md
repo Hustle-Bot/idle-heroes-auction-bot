@@ -5,7 +5,7 @@
 
 Contents: [Install](#1-install) - [Prepare the game](#2-prepare-the-game) - [Settings](#3-settings-explained) -
 [Start and stop](#4-start-and-stop) - [Touch modes](#5-touching-the-phone-while-it-runs) -
-[Overnight](#6-running-overnight) - [Buyout](#7-buyout-coming-after-testing) - [Reports](#8-reports) -
+[Overnight](#6-running-overnight) - [Buyout](#7-buyout-beta) - [Reports](#8-reports) -
 [Troubleshooting](#9-troubleshooting) - [FAQ](#10-faq)
 
 ---
@@ -92,10 +92,12 @@ A **rule** says: "bid on this tier of copy, but only in this price range". Each 
 - **SG budget (empty = no limit):** your **budget** of Starry Gems (SG, the auction-house currency), counted from your
   SG balance when you press START. A new install starts with **500 SG**. Without a budget, **Before you start** and the
   status line warn you (*no SG budget*), because the bot could then spend all your SG. The budget is **per run, net SG
-  spent**: bids that are still running count as spent; if you are outbid, the SG come back. SG you add during the run
-  (or a misread balance) do not raise it. When the budget is used up the bot waits for running bids to finish, and stops
-  if none are left. As long as one of its bids is still in front it keeps waiting (even for hours): only copies it really
-  wins count, outbid bids give their SG back and the bot bids on with them.
+  spent**, read from your SG balance: bids count as spent. SG you add during the run (or a misread balance) do not raise
+  it. When the budget is used up the bot waits for running bids to finish, and stops if none are left. As long as one of
+  its bids is still in front it keeps waiting (even for hours). **Lost bids:** the game keeps their SG until you tap
+  **Claim** in the *Transaction Info* window that appears when you open the auction house (live test, 3 Dec: 5 lost bids,
+  120 SG came back only with Claim). Until then they count toward the budget, so a run with many lost bids stops early
+  with `SG budget spent - 0 copies won`: open the auction house again, tap **Claim**, then **Confirm**, and start again.
 - **End time:** tap to pick a time; **No end time** clears it.
 - **Copies to buy** (under Advanced settings): `0` means no limit. The bot stops when it has bought this many
   (it counts estimated wins).
@@ -232,16 +234,35 @@ of guessing when it does not know what it sees.
 tapping nothing, until the auction house is back, and sets the filter and sorting again. If the game ends up somewhere else
 (for example the main screen), the bot stops. It reconnects at most **5 times per run**; the 6th lost connection stops it.
 
-## 7. Buyout (coming after testing)
+## 7. Buyout (beta)
 
-The game also lets you buy a copy instantly for its **buyout price**. The bot's code for this exists, but it has **not
-been tested in the real game yet**, so **this version does not offer it**: there is no buyout switch and no "max buyout"
-field, and the bot **only ever taps "Bid"**, never "Buyout" - even if older saved settings say otherwise.
+The game also lets you buy a copy instantly for its **buyout price**. The bot can do this too. It is **off by default**,
+and a buyout is final, so start with a low maximum and a small SG budget.
 
-When it is released after testing, it will work like this: off by default; a maximum buyout price per rule; it counts
-toward your SG budget and goal; it buys only if the Bid window shows the same buyout price as the list and it is at most
-your maximum; and it stops (tapping nothing) at any confirmation window it does not know. A buyout is final, so it will
-be worth starting with a low maximum and a small budget.
+**Turn it on:**
+
+1. In **What to buy**, tick **Buyout (beta)** (for all rules).
+2. **Edit** a rule and fill in **Max buyout (SG)**: the bot buys a copy of that tier outright when its Buyout Price is at
+   most this number. Empty = this rule never buys out.
+3. Optional: **Buy out only if the buyout is at most ... SG above the current bid** (for example 1: price 20, buyout 21
+   -> buy out; buyout 22 -> the bot bids instead). Empty = any.
+
+**Buyout only:** set the rule's max price (filter right) **below 10**, for example 1, and a max buyout. Then the bot never
+bids for that rule: it sorts the list by *Buyout Price ↑* (cheapest on top), buys every copy up to your max buyout,
+stops paging at the first row above it, and refreshes the list every 5 s (the shortest gap the game allows).
+
+**What the bot checks before it buys:**
+
+- The row's buyout price in the list is at most your max buyout, the Bid window shows **the same** buyout price, and the
+  yellow **Buyout Price** button is there (on a steady screenshot). Your SG and your SG budget are enough.
+- It never buys out a copy on which your own bid is in front, and it taps "Buyout Price" at most **once** per copy.
+- After "Buyout Price" the game asks **"Starry Gems spent: N - Confirm purchasing directly?"**. The bot taps **Confirm**
+  once if the amount (when it can read it) is exactly that buyout price, otherwise it closes the window with the red X.
+  It never taps "Cancel". If the game asks for your **secondary password** first, the bot enters it (if saved); the game
+  then shows the Bid window again, and the bot taps "Buyout Price" once more (same checks) and confirms.
+- Afterwards it checks that your SG balance dropped by the price; only then the copy counts (log:
+  `Bought out: C- for 22 SG`). Bought copies count toward your SG budget and your goal.
+- Any other window after "Buyout Price" that it does not know: it taps nothing and stops (see Troubleshooting).
 
 ## 8. Reports
 
@@ -274,7 +295,10 @@ When something goes wrong, a **report** helps to find out why. Reports are **onl
 | `Bidding Items` counter | The counter in *My Biddings*. Below 50 = there is room, so the bot goes back and keeps bidding. Close to 50 = it cleans up first. |
 | `50 bids - bidding again from 14:03:25` | Nothing could be freed; the bot waits until the earliest running bid ends. |
 | `Lost connection to the game - bot stopped` | The game lost its server connection and the bot could not get back (already 5 reconnects in this run, the Confirm button was not recognized, or the auction house did not come back within 3 minutes). Check your internet and restart the game. |
-| `Buyout: unknown confirmation window - save a report so this window can be learned` | After "Buyout Price" the game showed a window the bot does not know. It tapped nothing. Finish or cancel the buyout yourself and save a report. |
+| `Buyout: unknown confirmation window - save a report so this window can be learned` | After "Buyout Price" the game showed a window the bot does not know (not the usual "Confirm purchasing directly?"). It tapped nothing. Finish or cancel the buyout yourself and save a report. |
+| `Buyout 1-2-3: confirm window - shows 25 SG, the buyout price what 22 SG, not confirming, closing with X` | The amount in the game's confirm window did not match the checked buyout price. Nothing was bought. |
+| `Bought out: C- for 22 SG` | A buyout went through (your SG balance dropped by the price). |
+| `Tap skipped - another window is on top` (many times, then `Could not set the filter`) | The bot saw a window over the game where it wanted to tap. Close bubbles, chat heads or overlays. Right after installing or updating the app: switch to another app and back to Idle Heroes once (or restart the game), then start again from the **IH** button. |
 | `Loading screen (golden star) - waiting, tapping nothing` | Normal. The game is loading. |
 | `Game says: operated too frequently - waiting 5 s (1 of 5 in a row)` | The game's rate limit ("Operated too frequently. Please retry in N second(s)."). The bot taps nothing for 5 s (10, 20, 40, up to 60 s if it comes again within 2 minutes). It reloads the list at most every 5 s anyway. Rare = normal. |
 | `The game said "Operated too frequently" 5 times in a row - bot stopped` | The game kept refusing despite the pauses. Wait a while, then start again; if it keeps happening, save a report. |
@@ -319,8 +343,9 @@ example because someone tapped "+" - it closes the window with the red X and nev
 that field are not learned yet (2, 3, 6, 7); if it cannot read the field, it bids as before, on the checked Current Bid.
 It never taps "Bid" while a message lies over the window; it waits until the message is gone.
 
-**How is the SG budget counted?** Per run, as **net SG spent**: copies bought plus bids that are still running. If you are
-outbid, the SG come back and can be used again. SG you add during the run do not raise the budget.
+**How is the SG budget counted?** Per run, as **net SG spent**, from your SG balance: copies bought plus your bids. The SG
+of a lost bid come back only when you tap **Claim** in the game's *Transaction Info* window (it appears when you open
+the auction house); until then they count as spent. SG you add during the run do not raise the budget.
 
 **Does it need root, a PC or a computer?** No.
 
@@ -329,6 +354,18 @@ Use Stop first, or try pocket mode (beta).
 
 **It does not work on my phone.** The recognition is calibrated for a 2712 x 1220 (20:9) screen at 440 dpi; the digits
 are also learned for 2424 x 1080 (e.g. Pixel 10). Other sizes may fail - prompt A in [AI_PROMPT.md](AI_PROMPT.md) adapts it.
+
+**Pixel 10 (2424 x 1080) and other phones 1080 pixels high - first run:**
+
+1. Install and set up as in sections 1-3. Keep the default **display size** and **font size** in Android's settings.
+2. Start with a **small SG budget** (for example 50) and a rule you do not mind (for example C-, 10-20). The app shows a
+   reminder about the screen size before the start: tap **Start anyway** and **watch the first few bids**.
+3. In the log (Settings -> Advanced settings -> Refresh log) you should see lines like `Bid for 16 SG` and the timing line
+   per bid. If it keeps saying `Waiting: SG balance (top right) not readable - no bid`, or prices stay unreadable, the
+   screen size is the cause: switch on **Advanced settings -> Reading numbers -> Google text recognition** and try again.
+4. Either way, after the first run tap **📝 Save report** (IH button) and **share it** (Settings -> Reports -> "Share latest
+   report (privately)") with whoever helps you with the bot - that report shows exactly what the bot saw on your screen. It contains
+   no password; it can contain screenshots of the game, so do not post it publicly.
 
 **Why does Android say the app can see my screen?** That is how accessibility services work. See [SECURITY.md](source/SECURITY.md)
 for what the app does with that power, and how to check it.

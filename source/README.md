@@ -14,7 +14,7 @@ computer, see below). The public build has **no internet permission at all**.
 >   banned or penalised**, and you could lose items, currency and progress.
 > - **Use it at your own risk.** The software is provided "as is", **without any warranty** (see [LICENSE](../LICENSE)).
 >   The authors are not responsible for lost accounts, lost in-game currency, or anything else.
-> - The bot spends **Starry Gems (SG)**, the auction-house currency, when it bids. SG can come from purchases with real
+> - The bot spends **Starry Gems (SG)**, the auction-house currency, when it bids or buys out. SG can come from purchases with real
 >   money, so treat the **SG budget** as a spending limit (new installs start with 500 SG) and test with a small goal first.
 > - **Under 18?** Only with a parent's or guardian's OK.
 > - If you are not sure, **do not use it** on an account you care about.
@@ -33,8 +33,9 @@ computer, see below). The public build has **no internet permission at all**.
   below 50 again, it keeps bidding.
 - Enters your **secondary password** when the game asks for it (typed in the settings once, stored encrypted).
 - Deals with **loading screens, toasts and pop-ups**, and keeps a **SG budget**, an **end time** and a **target
-  number of copies**. The budget is **per run, net SG spent** (bought copies plus running bids; outbid bids give their SG
-  back; SG you add during the run do not raise it).
+  number of copies**. The budget is **per run, net SG spent**, read from your SG balance (bought copies plus bids; SG you
+  add during the run do not raise it). Note: the game gives the SG of a lost bid back only when you tap **Claim** in its
+  *Transaction Info* window (shown when you open the auction house) - until then they count as spent.
 - **Never taps the purchase "+" in the top bar** and **never acts on an old screenshot**.
 - **Respects the game's rate limit:** **at most one list reload every 5 s, always** (refresh, filter, sort order, and the
   menu taps to *Bidding Market* / *My Biddings*); after
@@ -46,8 +47,10 @@ computer, see below). The public build has **no internet permission at all**.
 - Works only while **Idle Heroes (Google Play version, `com.droidhang.ad`) is in front**; when another app comes to the
   front it taps nothing and stops after about 2 seconds.
 - Can **reconnect** after a "Lost connection" message (at most 5 times per run).
-- **Only bids** - instant **buyout** is prepared in the code but not offered yet: it comes after it has been tested in
-  the real game (see [GUIDE.md](../GUIDE.md#7-buyout-coming-after-testing)).
+- **Buyout (beta), off by default:** with the switch on and a **max buyout** in a rule, it buys a copy instantly when
+  its Buyout Price is at most that maximum: it taps "Buyout Price" only if the Bid window shows the same price as the
+  list, then **Confirm** in the game's "Confirm purchasing directly?" window (never twice, never "Cancel"). A rule can
+  also **only buy out** (cheapest first, never bid). See [GUIDE.md](../GUIDE.md#7-buyout-beta).
 - A simple main screen with big **START** / **STOP**, **Power saving** and **overnight checks** (warns before a start if
   the phone is not charging, pauses when it gets too hot, stops when the battery is low).
 - **Reports** for troubleshooting are saved on your phone (deleted after 14 days, or at once with a button); you decide if

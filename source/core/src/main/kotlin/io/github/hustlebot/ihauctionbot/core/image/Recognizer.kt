@@ -100,7 +100,11 @@ object Recognizer {
         if (isSortWindow(b)) return Screen(
             Place.SORT,
             notice = notice(b),
-            buttons = mapOf(GameButton.SORT_PRICE_ASC to Spot(1734, 381), GameButton.SORT_RANK_ASC to Spot(1734, 499)),
+            buttons = mapOf(
+                GameButton.SORT_PRICE_ASC to Spot(1734, 381), GameButton.SORT_RANK_ASC to Spot(1734, 499),
+                // Dec 1: "Buyout Price ↑" (measured on the PC instance 2712 x 1220, tapped there twice by hand)
+                GameButton.SORT_BUYOUT_UP to Spot(1734, 615),
+            ),
         )
         val arrowMarket = b.colorValue(422, 427).near(ARROW, 40)
         val arrowMine = b.colorValue(422, 488).near(ARROW, 40)
@@ -344,12 +348,14 @@ object Recognizer {
     /**
      * Label of the sort button: "Price ↑" is one line (text in the middle),
      * "Awakened Tier ↑" two lines (text at the top and bottom, middle almost empty).
+     * Dec 1: "Buyout Price ↑" is two lines too – but its top line starts further right: "Awakened" has dark letters at
+     * x 1800–1838, "Buyout" none (measured 0.104 against 0.0 dark share, testimages market-buyout-sorted).
      */
     private fun sorting(b: Image): Sorting {
-        fun darkShare(y0: Int, y1: Int): Double {
+        fun darkShare(y0: Int, y1: Int, x0: Int = 1800, x1: Int = 1935): Double {
             var n = 0
             var t = 0
-            for (y in y0 until y1) for (x in 1800 until 1935 step 2) {
+            for (y in y0 until y1) for (x in x0 until x1 step 2) {
                 val f = b.colorValue(x, y)
                 t++
                 if (f.r < 120 && f.g < 90 && f.b < 70) n++
@@ -358,8 +364,12 @@ object Recognizer {
         }
         val topY = darkShare(200, 214)
         val center = darkShare(222, 240)
+        val twoLines = topY > 0.04 && center < 0.10
+        val topLeft = if (twoLines) darkShare(200, 226, 1800, 1838) else 0.0
         return when {
-            topY > 0.04 && center < 0.10 -> Sorting.RANK
+            twoLines && topLeft > 0.04 -> Sorting.RANK
+            twoLines && topLeft < 0.01 -> Sorting.BUYOUT
+            twoLines -> Sorting.UNKNOWN
             center > 0.15 && topY < 0.02 -> Sorting.PRICE
             else -> Sorting.UNKNOWN
         }
@@ -400,7 +410,7 @@ object Recognizer {
             // Nov 22: the "Buyout Price" button only when it is yellow on this screenshot.
             buttons = listOfNotNull(
                 bidButton(b)?.let { GameButton.BID to it },
-                buyoutButton(b)?.let { GameButton.BUYOUT to it },
+                buyoutButton(b)?.let { GameButton.BUYOUT_PRICE to it },
                 GameButton.CLOSE to Spot(2105, 108),
             ).toMap(),
             // Nov 23: an unreadable bid field goes into the learning images too (digits 2, 3, 6, 7 are not learned yet);

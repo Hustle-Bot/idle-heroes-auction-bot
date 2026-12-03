@@ -2,6 +2,38 @@
 
 Version numbers are `1.N`, where `N` is the number of the GitHub Actions run that built the release (tag `v1.N`).
 
+## Update (3 Dec 2026)
+
+- **Buyout works in the real game:** after "Buyout Price" the game asks "Starry Gems spent: N – Confirm purchasing
+  directly?". Before, the bot stopped there ("unknown confirmation window"). Now it taps **Confirm** once – only if the
+  amount (when readable) is exactly the buyout price it checked in the Bid window, the price is within the rule's max
+  buyout and SG and budget are enough; otherwise it closes the window with the red X (never Cancel). If the game asks for
+  the secondary password first, the bot enters it; the game then shows the Bid window again and the bot taps "Buyout
+  Price" once more (all checks again, at most once more per copy) and confirms. Whether the buyout went through is still
+  checked by the SG balance. **The public app now offers buyout too:** switch "Buyout (beta)" (off by default) and
+  "Max buyout (SG)" per rule – see GUIDE section 7.
+- Guide: first-run steps for the Pixel 10 and other phones 1080 pixels high (FAQ).
+- Guide: the game gives the SG of lost bids back only with **Claim** in *Transaction Info* (live test) – until then they
+  count toward the SG budget.
+- **Faster bidding on several copies in a row:** copies at the same price have identical Bid and confirm windows, so the
+  next copy's windows were held for up to 8 s as a possibly "old screenshot". Now, when the next copy's Bid window is
+  opened (or "Bid" is tapped there), the previous Bid window (or confirm window) only counts as old
+  for 0.8 s (in the test game the second bid took 7.4 s before, now at most 2.5 s).
+- **Fewer "A window did not close" stops:** time on a screen the bot does not recognize (a pop-up, a dark image) no longer
+  counts as "window still open" – like a loading screen. Before, a pop-up of 10–20 s while the bot waited after "Bid"
+  stopped it (in 120 simulated 8-hour runs: 6 such stops before, none now).
+- Secondary password and price fields: input fields are read fresh before typing (fixes "Could not enter the secondary
+  password" on some devices/emulators).
+- Log: one timing line per bid ("Bid → confirm window … → Confirm …").
+
+## Update (1 Dec 2026)
+
+- **Buyout only:** a rule with a max price below 10 (e.g. 1), a max buyout and "Buyout (beta)" on only buys out: the list
+  is sorted by "Buyout Price ↑" (cheapest on top), the bot never bids, stops paging at the first row above the max
+  buyout and refreshes every 5 s (the shortest gap the game allows).
+- **Buyout close to the bid:** new rule field "buy out only if the buyout is at most … SG above the current bid" (e.g. 1:
+  price 20, buyout 21 → buy out; buyout 22 → the bot bids instead). Empty = as before.
+
 ## Update (29 Nov 2026)
 
 - Screens 1080 pixels high (e.g. **Pixel 10**, 2424 x 1080): the digits are now also learned at this size (from the

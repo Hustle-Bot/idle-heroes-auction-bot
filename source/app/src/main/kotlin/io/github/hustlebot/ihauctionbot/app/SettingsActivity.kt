@@ -225,8 +225,8 @@ class SettingsActivity : Activity() {
                     showRules()
                 }
             }
-            // Nov 23: only where the build offers buyout (the public app does not – not tested in the game yet). The box
-            // still exists hidden, so that saving keeps the saved value as it is.
+            // Nov 23: only where the build offers buyout (Dec 3: all builds do now). The box still exists hidden where it
+            // does not, so that saving keeps the saved value as it is.
             val buyoutText = text(
                 "Instantly buys a copy when its Buyout Price is at or below the rule's max buyout. Counts toward the SG " +
                     "budget. Off = the bot only bids.",
@@ -860,7 +860,7 @@ class SettingsActivity : Activity() {
             }
             card.addView(TextView(this).apply {
                 text = "${i + 1}.  ${rule.copyTier}: up to ${rule.highestBid} SG" +
-                    BuyoutApproval.ruleText(rule.buyoutMax, Variant.BUYOUT_APPROVED)
+                    BuyoutApproval.ruleText(rule.buyoutMax, Variant.BUYOUT_APPROVED, rule.buyoutAboveBid)
                 textSize = 18f
                 typeface = Typeface.DEFAULT_BOLD
                 alpha = if (rule.active) 1f else 0.5f
@@ -944,6 +944,7 @@ class SettingsActivity : Activity() {
         val maxField = numberField(old.maxPrice.toString())
         val timeField = numberField(old.maxTimeLeftMin?.toString() ?: "").apply { hint = "empty = any time" }
         val buyoutField = numberField(old.buyoutMax?.toString() ?: "").apply { hint = "empty = no buyout" }
+        val aboveBidField = numberField(old.buyoutAboveBid?.toString() ?: "").apply { hint = "empty = any" }
         val activeBox = CheckBox(this).apply { text = "Rule turned on"; textSize = 16f; isChecked = old.active }
         val bodyContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -960,6 +961,9 @@ class SettingsActivity : Activity() {
             if (Variant.BUYOUT_APPROVED) {
                 addView(text("Max buyout (SG): buy a copy outright up to this price (empty = no buyout; needs \"Buyout (beta)\")"))
                 addView(buyoutField)
+                // Dec 1 (owner): "buy out for at most 1 SG above the normal price".
+                addView(text("Buy out only if the buyout is at most … SG above the current bid (e.g. 1; empty = any; otherwise the bot bids)"))
+                addView(aboveBidField)
             }
             addView(activeBox)
         }
@@ -977,6 +981,11 @@ class SettingsActivity : Activity() {
                         buyoutField.text.toString().trim().takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: 0 }
                     } else {
                         old.buyoutMax
+                    },
+                    buyoutAboveBid = if (Variant.BUYOUT_APPROVED) {
+                        aboveBidField.text.toString().trim().takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: -1 }
+                    } else {
+                        old.buyoutAboveBid
                     },
                 )
                 if (!newOne.valid) {

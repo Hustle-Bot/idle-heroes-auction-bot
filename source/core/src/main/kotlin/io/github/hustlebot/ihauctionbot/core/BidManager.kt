@@ -171,7 +171,7 @@ class BidManager(val limit: Int = 50) {
      * Nov 9 (field test 1.9): did I bid on this copy just now (within [BID_FRESH_MS])?
      * Then the row often still shows the old icon – it still counts as mine (in front).
      */
-    fun fresh(id: String, current: Instant): Boolean {
+    fun refreshed(id: String, current: Instant): Boolean {
         val at = bids[id]?.placedAt ?: return false
         return Duration.between(at, current).toMillis() < BID_FRESH_MS
     }
@@ -242,7 +242,7 @@ class BidManager(val limit: Int = 50) {
         row.timeLeftSec?.let { g.endAt = current.plusSeconds(it.toLong()) }
         // Nov 9 (field test 1.9): right after my bid the screenshot may still show the old state
         // (hammer, old price) – that is not being outbid.
-        if (fresh(id, current) && row.sign != Sign.CLOCK) return
+        if (refreshed(id, current) && row.sign != Sign.CLOCK) return
         row.price?.let { if (it > g.price && row.sign != Sign.CLOCK) becomesOutbid(g, current) }
         when {
             row.outbidCross || row.sign == Sign.HAMMER -> becomesOutbid(g, current)

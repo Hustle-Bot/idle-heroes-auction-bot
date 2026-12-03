@@ -75,6 +75,9 @@ enum class GameButton {
     /** Nov 9: sort order "Awakened Tier ↑" – so the copies that end soon are at the top. */
     SORT_RANK_ASC,
 
+    /** Dec 1 (owner: buyouts as fast as possible): sort order "Buyout Price ↑" – the cheapest buyout at the top. */
+    SORT_BUYOUT_UP,
+
     /** Filter window: left and right price field (Price Range). */
     FILTER_MIN, FILTER_MAX,
 
@@ -85,11 +88,11 @@ enum class GameButton {
      * Nov 22 (buyout): the yellow "Buyout Price" button in the Bid window. Only offered when it is YELLOW on THIS
      * screenshot (it is gray when the copy has no buyout). The bot taps it only with buyout switched on.
      */
-    BUYOUT,
+    BUYOUT_PRICE,
 }
 
-/** What the bidding list is sorted by (label of the sort button). */
-enum class Sorting { PRICE, RANK, UNKNOWN }
+/** What the bidding list is sorted by (label of the sort button). Dec 1: [BUYOUT] = "Buyout Price". */
+enum class Sorting { PRICE, RANK, BUYOUT, UNKNOWN }
 
 /**
  * Nov 26 (owner: "recognize the message by what it says, not by its width"): what the text in the band says, read by the

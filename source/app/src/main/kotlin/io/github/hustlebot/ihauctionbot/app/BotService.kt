@@ -221,7 +221,7 @@ class BotService : AccessibilityService() {
 
     /**
      * Review (privacy): may a screenshot with this screen be saved? [place] must come from EXACTLY the screenshot in
-     * question (see [GameReader.fresh]) – null (not read) means no.
+     * question (see [GameReader.refreshed]) – null (not read) means no.
      */
     private fun imagesAllowed(place: Place?): Boolean =
         place != null && ReportPrivacy.imageAllowed(place, System.currentTimeMillis(), noImagesUntil)
@@ -1760,7 +1760,7 @@ class BotService : AccessibilityService() {
                 // Review (privacy): only what the recognition saw in EXACTLY this screenshot counts. If the bot did not
                 // read the screenshot at all (e.g. stop time reached), it is not saved either – otherwise it could be
                 // saved with the permission of the screenshot before (e.g. a secondary password window).
-                val screenNow = reader.mostRecent.takeIf { reader.fresh(imageNum) }
+                val screenNow = reader.mostRecent.takeIf { reader.refreshed(imageNum) }
                 // Review round 3 (Nov 23): what is black in every saved copy – everything outside the game and every other
                 // window over it (another app's chat head, bubble or caller-ID strip, the status bar). null = it cannot
                 // be said (e.g. the screenshot does not fit the window list) → nothing of this screenshot is kept.

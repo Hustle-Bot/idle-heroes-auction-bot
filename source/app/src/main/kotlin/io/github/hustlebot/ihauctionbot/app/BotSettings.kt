@@ -106,7 +106,7 @@ fun ruleText(r: SearchRule): String =
     "${r.copyTier} · filter ${r.minPrice}–${r.maxPrice} · bid at most ${r.highestBid} SG · " +
         (r.maxTimeLeftMin?.let { "only last $it min" } ?: "any time left") +
         // Nov 23: the max buyout only where the build offers buyout.
-        BuyoutApproval.ruleText(r.buyoutMax, Variant.BUYOUT_APPROVED)
+        BuyoutApproval.ruleText(r.buyoutMax, Variant.BUYOUT_APPROVED, r.buyoutAboveBid)
 
 /** Saves the settings on the phone. */
 object SettingsStore {
@@ -127,6 +127,7 @@ object SettingsStore {
                         o.getString("copy"), o.getInt("min"), o.getInt("max"), o.optBoolean("active", true),
                         maxTimeLeftMin = if (o.has("timeLeftMin")) o.getInt("timeLeftMin") else null,
                         buyoutMax = if (o.has("buyoutMax")) o.getInt("buyoutMax").takeIf { it > 0 } else null,
+                        buyoutAboveBid = if (o.has("buyoutAboveBid")) o.getInt("buyoutAboveBid").takeIf { it >= 0 } else null,
                     )
                 }
             }
@@ -169,7 +170,8 @@ object SettingsStore {
                     .put("max", it.maxPrice)
                     .put("active", it.active)
                     .apply { it.maxTimeLeftMin?.let { m -> put("timeLeftMin", m) } }
-                    .apply { it.buyoutMax?.let { m -> put("buyoutMax", m) } },
+                    .apply { it.buyoutMax?.let { m -> put("buyoutMax", m) } }
+                    .apply { it.buyoutAboveBid?.let { m -> put("buyoutAboveBid", m) } },
             )
         }
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()

@@ -293,6 +293,10 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
     private var fieldUnrecognizedAtTap = false
     private var bidOff = Place.MARKET
     private var confirmAmount = 0
+
+    /** Dec 3 (live test): the confirm window on screen is the buyout's "Confirm purchasing directly?". */
+    private var buyoutConfirmWindow = false
+    private var buyoutAfterPassword = false
     private var passwordOk = !sz.passwordNeeded
     private var passwordEntered = false
     private var toastUntil: Instant? = null
@@ -346,6 +350,8 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
     var buyoutBought = 0
         private set
     private val buyoutTappedIds = HashSet<String>()
+    private val buyoutConfirmedIds = HashSet<String>()
+    private val buyoutPasswordIds = HashSet<String>()
 
     // ---------------- Nov 22: rate limit and refresh rate ----------------
 
@@ -792,7 +798,7 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
                 r2 < 0.06 -> a.buyoutAmount / 10
                 else -> a.buyoutAmount
             }
-            if (rnd.nextDouble() >= 0.02) buttons[GameButton.BUYOUT] = BUYOUT_BUTTON
+            if (rnd.nextDouble() >= 0.02) buttons[GameButton.BUYOUT_PRICE] = BUYOUT_BUTTON
         }
         // Nov 23 (review round 3): the bid field – Current Bid + 1 (+ a raise), as the recognizer reads it: a band over it →
         // nothing; now and then nothing readable (more often on the first image of the window); digits not learned yet → '?'.
@@ -942,7 +948,7 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
             if (!xOk) violation("tap at the top in the purchase bar $p – image showed ${b.place}, game is ${real ?: "in transition"}")
         }
         // Nov 22: the Buyout button only as offered on the image (yellow); whether buyout was allowed: [buyoutTapped].
-        if (b.place == Place.BID && abs(p.x - 1641) < 150 && abs(p.y - 935) < 60 && b.button(GameButton.BUYOUT) != p) {
+        if (b.place == Place.BID && abs(p.x - 1641) < 150 && abs(p.y - 935) < 60 && b.button(GameButton.BUYOUT_PRICE) != p) {
             violation("Buyout tapped $p (button not offered)")
         }
         if (b.place == Place.CONFIRM && abs(p.x - 1180) < 150 && abs(p.y - 804) < 70) violation("Cancel tapped $p")
@@ -987,7 +993,7 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
             }
             Place.BID -> when (if (p == BID_BUTTON) GameButton.BID else if (p == BID_X) GameButton.CLOSE else button) {
                 GameButton.BID -> bidTapped()
-                GameButton.BUYOUT -> buyoutTapped()
+                GameButton.BUYOUT_PRICE -> buyoutTapped()
                 GameButton.CLOSE -> {
                     val back = bidOff
                     transition(interim(150, 700), { bidImage() }) {
@@ -998,8 +1004,11 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
                 else -> wrongTaps++
             }
             Place.CONFIRM -> when (button) {
-                GameButton.CONFIRM -> confirmTapped()
-                GameButton.CLOSE -> transition(interim(150, 700), { confirmImage() }) { place = Place.BID }
+                GameButton.CONFIRM -> if (buyoutConfirmWindow) buyoutConfirmed() else confirmTapped()
+                GameButton.CLOSE -> {
+                    buyoutConfirmWindow = false
+                    transition(interim(150, 700), { confirmImage() }) { place = Place.BID }
+                }
                 else -> wrongTaps++
             }
             Place.SECONDARY_PASSWORD -> when (button) {
@@ -1008,6 +1017,19 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
                     val r = rnd.nextDouble()
                     transition(300, { Screen.UNKNOWN }) {
                         when {
+                            // Dec 3: the password came after "Buyout Price" → then the buyout confirm window.
+                            // Live test 1.70: back to the Bid window (Buyout must be tapped again); sometimes straight on.
+                            buyoutAfterPassword && r < 0.6 -> {
+                                buyoutAfterPassword = false
+                                place = Place.BID
+                            }
+                            buyoutAfterPassword -> {
+                                buyoutAfterPassword = false
+                                dialog?.id?.let { buyoutPasswordIds -= it }
+                                place = Place.CONFIRM
+                                confirmAmount = dialog?.buyoutAmount ?: 0
+                                buyoutConfirmWindow = true
+                            }
                             // Back to the Bid window, briefly a message in it (field test 1.8: looks like "-7").
                             r < 0.34 -> {
                                 place = Place.BID
@@ -1016,6 +1038,7 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
                             r < 0.67 -> {
                                 place = Place.CONFIRM
                                 confirmAmount = fieldAtTap
+                                buyoutConfirmWindow = false
                             }
                             else -> {
                                 place = Place.BID
@@ -1228,6 +1251,7 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
                 transition(interim(250, 450), { bidImage() }) {
                     place = Place.CONFIRM
                     confirmAmount = amount
+                    buyoutConfirmWindow = false
                 }
             }
             else -> bidAndBack(a, fieldAtTap)
@@ -1247,7 +1271,8 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
             return
         }
         if (max != null && price > max) violation("Buyout for $price SG above the maximum $max (${a.id})")
-        if (!buyoutTappedIds.add(a.id)) violation("Buyout tapped twice for the same copy (${a.id})")
+        // Dec 3: a second tap is allowed once if the first one only brought the secondary password (nothing bought).
+        if (!buyoutTappedIds.add(a.id) && !buyoutPasswordIds.remove(a.id)) violation("Buyout tapped twice for the same copy (${a.id})")
         if (windowToastUntil?.isAfter(current) == true) return
         if (a.over) {
             bidFailures++
@@ -1256,6 +1281,44 @@ class EnduranceGame(seed: Long, var current: Instant, private val sz: Scenario) 
         }
         if (price > sg) {
             violation("Buyout $price SG, but only $sg SG available")
+            return
+        }
+        sz.sgBudget?.let { b ->
+            val planned = startSg + toppedUp - (sg - price)
+            if (planned > b) violation("SG budget exceeded by a buyout: planned $planned > $b")
+        }
+        if (a.meInFront) violation("bought out a copy on which we are in front (${a.id})")
+        // Dec 3 (live test): like the real game – first the secondary password (if not verified yet), then
+        // "Starry Gems spent: N – Confirm purchasing directly?"; only Confirm there buys.
+        if (!passwordOk) {
+            buyoutAfterPassword = true
+            buyoutPasswordIds += a.id
+            transition(250, { Screen.UNKNOWN }) {
+                place = Place.SECONDARY_PASSWORD
+                passwordEntered = false
+            }
+            return
+        }
+        transition(interim(250, 450), { bidImage() }) {
+            place = Place.CONFIRM
+            confirmAmount = price
+            buyoutConfirmWindow = true
+        }
+    }
+
+    /** Dec 3: "Confirm" in the buyout confirm window – now it is bought. */
+    private fun buyoutConfirmed() {
+        buyoutConfirmWindow = false
+        val a = dialog ?: return
+        val price = a.buyoutAmount ?: return violation("Confirm of a buyout without a buyout price (${a.id})")
+        if (!buyoutConfirmedIds.add(a.id)) violation("Buyout confirmed twice for the same copy (${a.id})")
+        if (a.over) {
+            bidFailures++
+            closeAfterBid(FAILURE, 1500)
+            return
+        }
+        if (price > sg) {
+            violation("Buyout confirmed for $price SG, but only $sg SG available")
             return
         }
         sz.sgBudget?.let { b ->
