@@ -80,5 +80,5 @@ dependencies {
     // Google Play services ("unbundled"): Android downloads the recognition model itself, the app stays small.
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     // Public app: FileProvider for sharing a report through Android's share sheet.
-    "ossImplementation"("androidx.core:core:1.13.1")
+    "ossImplementation"("androidx.core:core:1.20.0")
 }
